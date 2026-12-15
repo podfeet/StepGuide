@@ -123,6 +123,7 @@ struct SettingsView: View {
     @AppStorage("hideDuringCapture") private var hide = true
     @AppStorage("includeCursor") private var cursor = false
     @AppStorage("editorFontSize") private var fontSize = 14.0
+    @AppStorage("autoAltText") private var autoAltText = true
 
     var body: some View {
         Form {
@@ -131,6 +132,7 @@ struct SettingsView: View {
                     .onChange(of: hotKey) { HotKeyCenter.shared.register() }
                 Toggle("Hide this app while capturing", isOn: $hide)
                 Toggle("Include the pointer in full-screen and delayed captures", isOn: $cursor)
+                Toggle("Draft alt text for new screenshots", isOn: $autoAltText)
             }
             Section("Editor") {
                 Picker("Text size", selection: $fontSize) {

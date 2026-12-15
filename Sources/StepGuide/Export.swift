@@ -8,11 +8,11 @@ enum Exporter {
     static func run(_ format: ExportFormat, editor: EditorState) {
         let doc = editor.doc
         let guide = doc.guide
-        let missing = guide.steps.filter { !$0.canvas.images.isEmpty && $0.altText.trimmingCharacters(in: .whitespaces).isEmpty }
+        let missing = guide.steps.filter(\.isMissingAltText)
         if !missing.isEmpty, format != .pdf {
             let alert = NSAlert()
             alert.messageText = "\(missing.count) step\(missing.count == 1 ? " has" : "s have") no alt text"
-            alert.informativeText = "People using screen readers won't know what those images show. Add alt text in the inspector, or export anyway."
+            alert.informativeText = "People using screen readers won't know what those images show. Add it in the field under each step's image, or use Draft Alt Text in the guide's inspector (click Overview in the sidebar)."
             alert.addButton(withTitle: "Export Anyway")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }

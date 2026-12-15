@@ -123,6 +123,7 @@ final class EditorState {
         }
         select(step: step.id)
         announce(image == nil ? "Added a step" : "Added a step with a screenshot")
+        if image != nil { autoDraftAltText(stepID: step.id) }
     }
 
     func deleteStep(_ id: UUID? = nil) {
@@ -196,6 +197,7 @@ final class EditorState {
             updateStep { $0.canvas.images.append(placed); $0.canvas.fitToContent() }
             selectedImageID = placed.id
             announce("Image added")
+            if let id = currentStep?.id { autoDraftAltText(stepID: id) }
         case .replaceImage:
             guard let step = currentStep, !step.canvas.images.isEmpty else { addStep(image: shot); return }
             let target = step.canvas.images.first { $0.id == selectedImageID } ?? step.canvas.images[0]
@@ -208,6 +210,7 @@ final class EditorState {
                 s.canvas.fitToContent()
             }
             announce("Image replaced")
+            if let id = currentStep?.id { autoDraftAltText(stepID: id) }
         }
     }
 
@@ -416,17 +419,56 @@ final class EditorState {
 
     // MARK: Alt text
 
+    /// Drafts alt text for the current step from the text found in its screenshot.
     func draftAltText() {
-        guard let step = currentStep else { return }
-        let texts = OCRStore.shared.canvasTexts(step.canvas, images: doc.images)
+        guard let id = currentStep?.id else { return }
+        Task {
+            await draftAltText(stepID: id, onlyIfEmpty: false)
+            announce("Alt text drafted. Review and edit it.")
+        }
+    }
+
+    /// Drafts alt text for every step with an image and no alt text.
+    func draftMissingAltText() {
+        let ids = doc.guide.steps.filter { !$0.canvas.images.isEmpty && $0.altText.isBlank }.map(\.id)
+        guard !ids.isEmpty else { return }
+        Task {
+            for id in ids { await draftAltText(stepID: id, onlyIfEmpty: true) }
+            announce("Drafted alt text for \(ids.count) step\(ids.count == 1 ? "" : "s"). Review and edit it.")
+        }
+    }
+
+    /// Called when a step gets a new image: fills in alt text once text recognition finishes,
+    /// if the step has none and the setting is on.
+    func autoDraftAltText(stepID: UUID) {
+        guard UserDefaults.standard.object(forKey: "autoAltText") as? Bool ?? true else { return }
+        Task { await draftAltText(stepID: stepID, onlyIfEmpty: true) }
+    }
+
+    private func draftAltText(stepID: UUID, onlyIfEmpty: Bool) async {
+        guard let step = doc.guide.steps.first(where: { $0.id == stepID }) else { return }
+        var words: [String] = []
+        for img in step.canvas.images {
+            let found = await OCRStore.shared.recognizedTexts(for: img.imageID, data: doc.images[img.imageID])
+            words += found.map(\.string)
+        }
+        // The step may have been edited or deleted while text recognition ran.
+        guard let i = doc.guide.steps.firstIndex(where: { $0.id == stepID }) else { return }
+        let current = doc.guide.steps[i]
+        if onlyIfEmpty && !current.altText.isBlank { return }
+        let draft = Self.altTextDraft(title: current.title, words: words,
+                                      counters: current.canvas.annotations.filter { $0.kind == .counter }.count)
+        document.wrappedValue.guide.steps[i].altText = draft
+    }
+
+    static func altTextDraft(title: String, words: [String], counters: Int) -> String {
         var s = "Screenshot"
-        if !step.title.isEmpty { s += " for “\(step.title)”" }
-        let words = texts.map(\.text).prefix(12)
-        if !words.isEmpty { s += " showing " + words.joined(separator: ", ") }
-        let counters = step.canvas.annotations.filter { $0.kind == .counter }.count
-        if counters > 0 { s += ". \(counters) numbered markers." }
-        updateStep { $0.altText = s }
-        announce("Alt text drafted. Review and edit it.")
+        if !title.isBlank { s += " of “\(title)”" }
+        let shown = words.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.count > 1 }.prefix(12)
+        if !shown.isEmpty { s += ", showing " + shown.joined(separator: ", ") }
+        s += "."
+        if counters > 0 { s += " \(counters) numbered marker\(counters == 1 ? "" : "s")." }
+        return s
     }
 
     // MARK: Step image output
@@ -466,4 +508,8 @@ extension FocusedValues {
         get { self[EditorKey.self] }
         set { self[EditorKey.self] = newValue }
     }
+}
+
+extension String {
+    var isBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }

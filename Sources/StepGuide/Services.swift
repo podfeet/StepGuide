@@ -32,6 +32,16 @@ final class OCRStore {
         return []
     }
 
+    /// Waits for text recognition of one image, running it if it hasn't run yet.
+    func recognizedTexts(for imageID: String, data: Data?) async -> [RecognizedText] {
+        if let r = results[imageID] { return r }
+        guard let data else { return [] }
+        let found = await Task.detached(priority: .utility) { Self.recognize(data) }.value
+        results[imageID] = found
+        pending.remove(imageID)
+        return found
+    }
+
     nonisolated static func recognize(_ data: Data) -> [RecognizedText] {
         guard let cg = ImageStore.decode(data) else { return [] }
         let request = VNRecognizeTextRequest()

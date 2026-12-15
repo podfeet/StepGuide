@@ -243,6 +243,12 @@ struct Step: Identifiable, Codable, Hashable {
     }
 }
 
+extension Step {
+    var isMissingAltText: Bool {
+        !canvas.images.isEmpty && altText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
 struct Guide: Codable, Equatable {
     var subject: String = ""
     var summary: String = ""

@@ -209,20 +209,21 @@ struct StepRow: View {
                 .lineLimit(2)
                 .foregroundStyle(step.title.isEmpty ? .secondary : .primary)
             Spacer(minLength: 0)
-            if !step.canvas.images.isEmpty && step.altText.isEmpty {
+            if step.isMissingAltText {
                 Image(systemName: "exclamationmark.circle")
                     .foregroundStyle(.orange)
-                    .help("No alt text")
                     .accessibilityHidden(true)
             }
         }
         .padding(.leading, CGFloat(step.level) * 16)
+        .contentShape(Rectangle())
+        .help(step.isMissingAltText ? "This step's image has no alt text. Add it below the image, or in the inspector." : "")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([number.map { "Step \($0)" }, step.title.isEmpty ? "Untitled" : step.title].compactMap { $0 }.joined(separator: ", "))
         .accessibilityValue([
             "level \(step.level + 1)",
             step.canvas.images.isEmpty ? "no image" : "\(step.canvas.annotations.count) annotations",
-            !step.canvas.images.isEmpty && step.altText.isEmpty ? "missing alt text" : nil,
+            step.isMissingAltText ? "missing alt text" : nil,
         ].compactMap { $0 }.joined(separator: ", "))
     }
 }
@@ -354,7 +355,40 @@ struct StepEditorView: View {
                 }
                 .buttonStyle(.borderless)
                 .font(.callout)
+                AltTextField(step: $step, editor: editor)
             }
         }
+    }
+}
+
+/// Alt text for the step's image, shown right under the canvas so it's easy to find.
+struct AltTextField: View {
+    @Binding var step: Step
+    let editor: EditorState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Label("Alt Text", systemImage: step.isMissingAltText ? "exclamationmark.circle" : "text.below.photo")
+                    .font(.headline)
+                    .foregroundStyle(step.isMissingAltText ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .accessibilityHidden(true)
+                Spacer()
+                Button(step.altText.isBlank ? "Draft from Screenshot" : "Redraft from Screenshot") { editor.draftAltText() }
+                    .buttonStyle(.borderless)
+                    .font(.callout)
+                    .help("Write a description from the title and the text found in the screenshot")
+            }
+            TextField("Describe the image for people who can't see it", text: $step.altText, axis: .vertical)
+                .lineLimit(1...5)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Alt text")
+                .accessibilityHint("Read aloud by screen readers in HTML and Markdown exports")
+            if step.isMissingAltText {
+                Text("Missing. Screen readers read alt text aloud in HTML and Markdown exports.")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+        }
+        .padding(.top, 6)
     }
 }

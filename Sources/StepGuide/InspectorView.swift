@@ -223,7 +223,7 @@ struct StepInspector: View {
             } header: {
                 Text("Alt Text")
             } footer: {
-                if step.altText.isEmpty { Text("Missing. Alt text is read aloud by screen readers in HTML exports.").foregroundStyle(.orange) }
+                if step.isMissingAltText { Text("Missing. Alt text is read aloud by screen readers in HTML exports.").foregroundStyle(.orange) }
             }
             Section("Counters") {
                 Stepper("Start at \(step.counterStyle.label(step.counterStart))", value: b(\.counterStart), in: 1...999)
@@ -272,8 +272,12 @@ struct DocumentInspector: View {
         Section("Guide") {
             Toggle("Number steps automatically", isOn: editor.document.guide.autoNumber)
             LabeledContent("Steps", value: "\(editor.doc.guide.steps.count)")
-            let missing = editor.doc.guide.steps.filter { !$0.canvas.images.isEmpty && $0.altText.isEmpty }.count
-            LabeledContent("Missing alt text", value: "\(missing)")
+            let missing = editor.doc.guide.steps.filter(\.isMissingAltText).count
+            LabeledContent("Steps missing alt text", value: "\(missing)")
+            if missing > 0 {
+                Button("Draft Alt Text for \(missing) Step\(missing == 1 ? "" : "s")") { editor.draftMissingAltText() }
+                    .help("Write a description for each step that has none, from its title and the text in its screenshot")
+            }
         }
         Section("Layout for All Steps") {
             Button("Swap Text and Image Position") { editor.swapMediaPosition(all: true) }
