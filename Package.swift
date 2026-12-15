@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "Clarify",
+    name: "StepGuide",
     platforms: [.macOS(.v15)],
     // Swift 5 mode keeps concurrency checking relaxed for AppKit interop.
     targets: [
         .executableTarget(
-            name: "Clarify",
-            path: "Sources/Clarify",
+            name: "StepGuide",
+            path: "Sources/StepGuide",
             swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]

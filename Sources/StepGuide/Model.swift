@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension UTType {
-    static let clarifyDocument = UTType(exportedAs: "app.clarify.document", conformingTo: .package)
+    static let stepGuide = UTType(exportedAs: "app.stepguide.guide", conformingTo: .package)
 }
 
 // MARK: - Color
@@ -268,7 +268,7 @@ struct Guide: Codable {
 // MARK: - File document (a package: document.json + images/)
 
 struct GuideDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.clarifyDocument] }
+    static var readableContentTypes: [UTType] { [.stepGuide] }
 
     var guide = Guide()
     /// Image bytes by image ID. Never removed while open, so undo can always bring an image back.

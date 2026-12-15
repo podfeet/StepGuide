@@ -153,7 +153,7 @@ enum Exporter {
         var mediaBox = page
         guard let consumer = CGDataConsumer(data: data as CFMutableData),
               let ctx = CGContext(consumer: consumer, mediaBox: &mediaBox,
-                                  [kCGPDFContextTitle: guide.subject, kCGPDFContextCreator: "Clarify"] as CFDictionary)
+                                  [kCGPDFContextTitle: guide.subject, kCGPDFContextCreator: "StepGuide"] as CFDictionary)
         else { return Data() }
 
         let titleText = guide.subject.isEmpty ? "Guide" : guide.subject

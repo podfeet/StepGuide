@@ -1,7 +1,7 @@
-# Clarify (working name)
+# StepGuide
 
 A modern macOS app for making step-by-step screenshot guides, built to replace Blue Mango
-Learning's abandoned Clarify. See [SPEC.md](SPEC.md) for the full feature list and name ideas.
+Learning's abandoned Clarify 2. See [SPEC.md](SPEC.md) for the full feature list.
 
 ## Build and run
 
@@ -12,7 +12,7 @@ scripts/build-app.sh
 ```
 
 ```bash
-open build/Clarify.app
+open build/StepGuide.app
 ```
 
 The first capture asks for Screen Recording permission (System Settings ▸ Privacy & Security).
@@ -20,7 +20,7 @@ Because the build is signed ad hoc, macOS may ask again after a rebuild.
 
 ## What works in this first version
 
-- Guides saved as `.clarifyguide` packages (JSON plus the original PNGs), with autosave and undo.
+- Guides saved as `.stepguide` packages (JSON plus the original PNGs), with autosave and undo.
 - Capture: ⌘⇧8 from any app adds a step (Space switches window/area, as in the system
   screenshot tool). A 0–8 second delay with a spoken countdown takes the whole screen so open
   menus stay visible; crop afterwards. Replace image, add image to a step, paste, or open a file.
@@ -48,7 +48,7 @@ Because the build is signed ad hoc, macOS may ask again after a rebuild.
 ## Developer check
 
 ```bash
-build/Clarify.app/Contents/MacOS/Clarify --render-test path/to/Guide.clarifyguide /tmp/out
+build/StepGuide.app/Contents/MacOS/StepGuide --render-test path/to/Guide.stepguide /tmp/out
 ```
 
 Writes every export format and prints the VoiceOver description of each annotation.

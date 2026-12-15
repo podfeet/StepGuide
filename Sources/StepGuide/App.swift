@@ -2,12 +2,12 @@ import AppKit
 import SwiftUI
 
 @main
-struct ClarifyApp: App {
+struct StepGuideApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
         // Headless check used during development:
-        //   Clarify --render-test <guide.clarifyguide> <output folder>
+        //   StepGuide --render-test <guide.stepguide> <output folder>
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--render-test"), args.count > i + 2 {
             RenderTest.run(document: URL(fileURLWithPath: args[i + 1]), output: URL(fileURLWithPath: args[i + 2]))

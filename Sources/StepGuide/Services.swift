@@ -257,7 +257,7 @@ struct CountdownView: View {
     }
 }
 
-// MARK: - Global hotkey (⌘⇧8 by default, as in Clarify)
+// MARK: - Global hotkey (⌘⇧8 by default, as in Clarify 2)
 
 final class HotKeyCenter {
     static let shared = HotKeyCenter()

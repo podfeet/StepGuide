@@ -1,6 +1,6 @@
-# Clarify successor — feature spec (draft)
+# StepGuide — feature spec (draft)
 
-Working name: **Clarify** (placeholder; see "Name ideas" at the end).
+Name: **StepGuide** (the successor to Clarify 2; see "Name" at the end).
 
 This spec comes from Allison's ScreenCastsOnline tutorial for Clarify 2 (Blue Mango Learning,
 clarify-it.com). Part 1 lists what the original did. Part 2 describes the new app.
@@ -21,6 +21,7 @@ clarify-it.com). Part 1 lists what the original did. Part 2 describes the new ap
 - Saved as a `.clarify` document.
 
 ### Capture
+
 - A camera button (and a global hotkey, default ⌘⇧8) adds a new step with a screenshot.
 - A **delay** of 0, 2, 4, 6 or 8 s, with an on-screen countdown, for capturing menus.
 - An overlay while capturing: **Space** switches between window and area mode, **R** reuses the
@@ -129,17 +130,13 @@ clarify-it.com). Part 1 lists what the original did. Part 2 describes the new ap
 
 ---
 
-## Name ideas
+## Name
 
-The "clarify" idea lives on in some of these. **I have not checked these against the App Store or
-trademarks.** Check before committing to one.
+**StepGuide**, chosen in December 2026. A saved guide is a `.stepguide` package. Apps and the
+file type use the identifiers `app.stepguide.StepGuide` and `app.stepguide.guide`.
 
-| Name | Why |
-|---|---|
-| **Stepwise** | Says exactly what it does: step-by-step guides. |
-| **Waymark** | A marker that shows the way; fits the counter bubbles. |
-| **Walkthru** | A plain verb for the output; short and friendly. |
-| **Breadcrumbs** | Leave a trail someone can follow (or that you can follow later). |
-| **ShowMe** | What your dad says when he calls about the printer. |
-| **Lucid** | A direct heir to "Clarify". |
-| **Signpost** | Arrows and numbers that point the way. |
+Checked against the Mac and iOS App Stores: no app uses "StepGuide". The closest is the Mac app
+"StepGrab – Step-by-Step Guides", which makes the same kind of guide. Trademarks are not checked.
+
+Names considered and dropped: ShowMe and Walkthru (apps with the same purpose already use them),
+Stepwise and Breadcrumbs (crowded), Lucid (Lucid Software), Waymark, Signpost, StepGuides.
