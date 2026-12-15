@@ -162,15 +162,36 @@ struct StepSidebar: View {
         .listStyle(.sidebar)
         .overlay {
             if guide.steps.isEmpty {
-                ContentUnavailableView {
-                    Label("No Steps Yet", systemImage: "camera.viewfinder")
-                } description: {
-                    Text("Press ⌘⇧8 anywhere to capture a screenshot as a step.")
-                } actions: {
-                    Button("Capture") { editor.capture(.interactive, intent: .newStep) }
-                    Button("Add Step Without Image") { editor.addStep() }
+                // Built by hand rather than with ContentUnavailableView, whose text and
+                // side-by-side buttons get clipped in a narrow sidebar.
+                VStack(spacing: 10) {
+                    Image(systemName: "camera.viewfinder")
+                        .font(.system(size: 32))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text("No Steps Yet")
+                        .font(.headline)
+                    Text("Press ⌘⇧8 in any app to capture a screenshot as a step.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(spacing: 6) {
+                        Button { editor.capture(.interactive, intent: .newStep) } label: {
+                            Text("Capture").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button { editor.addStep() } label: {
+                            Text("Add Step Without Image").frame(maxWidth: .infinity)
+                        }
+                    }
+                    .controlSize(.regular)
+                    .padding(.top, 4)
                 }
+                .padding(.horizontal, 16)
+                .frame(maxWidth: 240)
                 .padding(.top, 80)
+                .frame(maxHeight: .infinity, alignment: .top)
             }
         }
         .safeAreaInset(edge: .bottom) {
