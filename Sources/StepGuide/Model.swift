@@ -243,7 +243,7 @@ struct Step: Identifiable, Codable, Hashable {
     }
 }
 
-struct Guide: Codable {
+struct Guide: Codable, Equatable {
     var subject: String = ""
     var summary: String = ""
     var steps: [Step] = []

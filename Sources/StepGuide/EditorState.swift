@@ -59,6 +59,12 @@ final class EditorState {
 
     @ObservationIgnored var document: Binding<GuideDocument>!
     @ObservationIgnored var fileURL: URL?
+    /// Bumped whenever the document changes (edits, undo, redo). The document lives in a
+    /// binding that Observation can't see, so `doc` reads this to make views that show the
+    /// document redraw when it changes.
+    var revision = 0
+
+    func documentDidChange() { revision &+= 1 }
 
     func attach(_ binding: Binding<GuideDocument>, fileURL: URL?) {
         document = binding
@@ -67,7 +73,10 @@ final class EditorState {
 
     // MARK: Lookups
 
-    var doc: GuideDocument { document.wrappedValue }
+    var doc: GuideDocument {
+        _ = revision
+        return document.wrappedValue
+    }
     var stepIndex: Int? { doc.guide.steps.firstIndex { $0.id == selectedStepID } }
     var currentStep: Step? { stepIndex.map { doc.guide.steps[$0] } }
     var selectedAnnotation: Annotation? {

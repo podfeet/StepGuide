@@ -32,6 +32,8 @@ struct DocumentView: View {
             if document.guide.steps.isEmpty { editor.selectedStepID = EditorState.overviewID }
         }
         .onChange(of: fileURL) { editor.fileURL = fileURL }
+        .onChange(of: document.guide) { editor.documentDidChange() }
+        .onChange(of: document.images.count) { editor.documentDidChange() }
         .onChange(of: activeState) {
             if activeState == .key { CaptureRouter.shared.activeEditor = editor }
         }
