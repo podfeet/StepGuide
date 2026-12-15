@@ -11,6 +11,8 @@ struct CanvasView: View {
     @State private var draft: StepCanvas?
     @State private var drag: DragMode?
     @FocusState private var focused: Bool
+    @FocusState private var textEditorFocused: Bool
+    @State private var editingText = ""
 
     private enum DragMode {
         case create(UUID)
@@ -35,7 +37,10 @@ struct CanvasView: View {
         ZStack(alignment: .topLeading) {
             Canvas { ctx, _ in
                 ctx.scaleBy(x: z, y: z)
-                let renderer = CanvasRenderer(step: step, canvas: c, images: editor.doc.images)
+                // The annotation being typed into is drawn by the text field instead.
+                var shown = c
+                if let id = editor.editingTextID { shown.annotations.removeAll { $0.id == id } }
+                let renderer = CanvasRenderer(step: step, canvas: shown, images: editor.doc.images)
                 ctx.withCGContext { renderer.draw(in: $0) }
             }
             .frame(width: c.size.width * z, height: c.size.height * z)
@@ -78,7 +83,12 @@ struct CanvasView: View {
             return .handled
         }
         .onKeyPress(.return) {
-            // Return places the current tool's annotation in the middle, ready to nudge with the arrow keys.
+            // Return edits a selected text annotation…
+            if editor.tool == .select, let a = editor.selectedAnnotation, a.kind == .text {
+                editor.beginEditingText(a.id)
+                return .handled
+            }
+            // …or places the current tool's annotation in the middle, ready to nudge with the arrow keys.
             guard let kind = editor.tool.kind else { return .ignored }
             let mid = CGPoint(x: c.size.width / 2, y: c.size.height / 2)
             editor.place(kind, at: CGRect(x: mid.x - 50, y: mid.y - 15, width: 100, height: 30))
@@ -92,6 +102,8 @@ struct CanvasView: View {
             editor.announce("\(tool.label) tool")
             return .handled
         }
+        // Outside the canvas's key handlers, so typing goes to the text field, not the tool keys.
+        .overlay(alignment: .topLeading) { textEditor(c, zoom: z) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Canvas")
         .accessibilityValue("\(c.images.count) image\(c.images.count == 1 ? "" : "s"), \(c.annotations.count) annotation\(c.annotations.count == 1 ? "" : "s"). Tool: \(editor.tool.label)")
@@ -99,6 +111,40 @@ struct CanvasView: View {
     }
 
     // MARK: Overlays
+
+    @ViewBuilder
+    private func textEditor(_ c: StepCanvas, zoom z: CGFloat) -> some View {
+        if let id = editor.editingTextID, let a = c.annotations.first(where: { $0.id == id }) {
+            let b = CanvasGeometry.bounds(of: a)
+            TextField("Type text", text: $editingText, axis: .vertical)
+                .textFieldStyle(.plain)
+                // Same size and weight as the drawn text, at the canvas's zoom.
+                .font(.system(size: max(11, a.style.fontSize * z), weight: .semibold))
+                .padding(CanvasGeometry.textPadding * z)
+                .frame(minWidth: max(140, b.width * z), alignment: .topLeading)
+                .fixedSize(horizontal: true, vertical: true)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 4))
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.accentColor, lineWidth: 2))
+                .offset(x: b.minX * z, y: b.minY * z)
+                .focused($textEditorFocused)
+                .onSubmit { commitTextEdit() }
+                .onExitCommand { commitTextEdit() }
+                .onChange(of: textEditorFocused) { if !textEditorFocused { commitTextEdit() } }
+                .onAppear {
+                    editingText = a.text == "Text" ? "" : a.text
+                    textEditorFocused = true
+                }
+                .accessibilityLabel("Text annotation")
+                .accessibilityHint("Type the text. Return saves it; Option-Return adds a new line.")
+                .id(id)
+        }
+    }
+
+    private func commitTextEdit() {
+        guard let id = editor.editingTextID else { return }
+        editor.finishEditingText(id, text: editingText)
+        focused = true
+    }
 
     @ViewBuilder
     private func selectionOverlay(_ c: StepCanvas, zoom z: CGFloat) -> some View {
@@ -156,6 +202,7 @@ struct CanvasView: View {
                 .accessibilityAction(named: "Move down 10 points") { select(a); editor.nudge(dx: 0, dy: 10) }
                 .accessibilityAction(named: "Make larger") { select(a); editor.nudge(dx: 8, dy: 8, resize: true) }
                 .accessibilityAction(named: "Make smaller") { select(a); editor.nudge(dx: -8, dy: -8, resize: true) }
+                .modifier(TextActions(isText: a.kind == .text, edit: { editor.beginEditingText(a.id) }))
                 .modifier(CounterActions(isCounter: a.kind == .counter, editor: editor, select: { select(a) }))
         }
     }
@@ -193,6 +240,11 @@ struct CanvasView: View {
                 drag = .resize(sel.id, h)
             } else if let id = CanvasGeometry.hitTest(p, in: c, tolerance: 5 / z),
                       let a = c.annotations.first(where: { $0.id == id }) {
+                if a.kind == .text, (NSApp.currentEvent?.clickCount ?? 1) >= 2 {
+                    editor.beginEditingText(id)
+                    drag = DragMode.none
+                    return
+                }
                 editor.selectedAnnotationID = id
                 editor.selectedImageID = nil
                 drag = .move(id, a)
@@ -209,6 +261,13 @@ struct CanvasView: View {
             drag = .crop(.zero)
         default:
             guard let kind = editor.tool.kind else { return }
+            // With the Text tool, clicking existing text edits it instead of adding more.
+            if kind == .text, let id = CanvasGeometry.hitTest(p, in: c, tolerance: 5 / z),
+               c.annotations.first(where: { $0.id == id })?.kind == .text {
+                editor.beginEditingText(id)
+                drag = DragMode.none
+                return
+            }
             var a = Annotation(kind: kind, start: p, end: p, style: PresetStore.shared.style(for: kind))
             if kind == .text { a.text = "Text" }
             c.annotations.append(a)
@@ -286,6 +345,14 @@ struct CanvasView: View {
             break
         }
         if c != step.canvas { editor.updateStep { $0.canvas = c } }
+    }
+}
+
+private struct TextActions: ViewModifier {
+    let isText: Bool
+    let edit: () -> Void
+    func body(content: Content) -> some View {
+        if isText { content.accessibilityAction(named: "Edit text", edit) } else { content }
     }
 }
 

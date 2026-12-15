@@ -55,6 +55,8 @@ final class EditorState {
     var captureDelay = 0
     var showPlaceAtText = false
     var focusAnnotationText = false
+    /// The text annotation being typed into on the canvas, if any.
+    var editingTextID: UUID?
     var presetNameRequest = false
 
     @ObservationIgnored var document: Binding<GuideDocument>!
@@ -101,6 +103,7 @@ final class EditorState {
     }
 
     func select(step id: UUID?) {
+        editingTextID = nil
         selectedStepID = id
         selectedAnnotationID = nil
         selectedImageID = nil
@@ -288,8 +291,27 @@ final class EditorState {
         updateStep { $0.canvas.annotations.append(a) }
         selectedAnnotationID = a.id
         selectedImageID = nil
-        if a.kind == .text { focusAnnotationText = true }
         announceAdded(a)
+        if a.kind == .text { beginEditingText(a.id) }
+    }
+
+    /// Opens the on-canvas editor for a text annotation.
+    func beginEditingText(_ id: UUID) {
+        selectedAnnotationID = id
+        selectedImageID = nil
+        editingTextID = id
+    }
+
+    /// Saves typed text. Text that's left empty deletes the annotation.
+    func finishEditingText(_ id: UUID, text: String) {
+        if editingTextID == id { editingTextID = nil }
+        if text.isBlank {
+            updateStep { $0.canvas.annotations.removeAll { $0.id == id } }
+            if selectedAnnotationID == id { selectedAnnotationID = nil }
+            announce("Empty text annotation removed")
+        } else {
+            updateAnnotation(id) { $0.text = text }
+        }
     }
 
     func announceAdded(_ a: Annotation) {
