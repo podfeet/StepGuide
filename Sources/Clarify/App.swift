@@ -1,0 +1,154 @@
+import AppKit
+import SwiftUI
+
+@main
+struct ClarifyApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    init() {
+        // Headless check used during development:
+        //   Clarify --render-test <guide.clarifyguide> <output folder>
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--render-test"), args.count > i + 2 {
+            RenderTest.run(document: URL(fileURLWithPath: args[i + 1]), output: URL(fileURLWithPath: args[i + 2]))
+            exit(0)
+        }
+    }
+
+    var body: some Scene {
+        DocumentGroup(newDocument: GuideDocument()) { file in
+            DocumentView(document: file.$document, fileURL: file.fileURL)
+        }
+        .commands { AppCommands() }
+
+        Settings { SettingsView() }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        HotKeyCenter.shared.onPress = { Task { @MainActor in CaptureRouter.shared.hotKeyPressed() } }
+        HotKeyCenter.shared.register()
+    }
+}
+
+struct AppCommands: Commands {
+    @FocusedValue(\.editor) private var editor
+
+    var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Divider()
+            Button("Capture New Step") { editor?.capture(.interactive, intent: .newStep) }
+                .keyboardShortcut("8", modifiers: [.command, .shift])
+                .disabled(editor == nil)
+            Button("Capture Full Screen") { editor?.capture(.fullScreen, intent: .newStep) }
+                .keyboardShortcut("9", modifiers: [.command, .shift])
+                .disabled(editor == nil)
+            Button("New Step from Clipboard") { editor?.pasteImage() }
+                .keyboardShortcut("v", modifiers: [.command, .shift])
+                .disabled(editor == nil)
+            Button("New Step from File…") { editor?.importImageFiles() }
+                .disabled(editor == nil)
+        }
+
+        CommandGroup(after: .importExport) {
+            Menu("Export") {
+                if let editor { ExportMenuItems(editor: editor) }
+            }
+            .disabled(editor == nil)
+        }
+
+        CommandGroup(after: .pasteboard) {
+            Divider()
+            Button("Copy Step Image") { editor?.copyStepImage() }
+                .keyboardShortcut("c", modifiers: [.command, .option])
+                .disabled(editor?.currentStep == nil)
+        }
+
+        CommandMenu("Step") {
+            Button("Add Step") { editor?.addStep() }
+                .keyboardShortcut("n", modifiers: [.command, .option])
+            Button("Duplicate Step") { editor?.duplicateStep() }
+                .keyboardShortcut("d", modifiers: [.command])
+            Divider()
+            Button("Indent") { editor?.indent(1) }
+                .keyboardShortcut("]", modifiers: [.command])
+            Button("Outdent") { editor?.indent(-1) }
+                .keyboardShortcut("[", modifiers: [.command])
+            Button("Move Up") { editor?.moveStep(-1) }
+                .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+            Button("Move Down") { editor?.moveStep(1) }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+            Divider()
+            Button("Swap Text and Image Position") { editor?.swapMediaPosition(all: false) }
+            Button("Swap Text and Image Position for All Steps") { editor?.swapMediaPosition(all: true) }
+            Divider()
+            Button("Replace Image with New Capture") { editor?.capture(.interactive, intent: .replaceImage) }
+            Button("Add Image to Step") { editor?.capture(.interactive, intent: .addImage) }
+            Divider()
+            Button("Add Annotation at Text…") { editor?.showPlaceAtText = true }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+            Button("Add List Items for Counters") { editor?.addListItemsForCounters() }
+            Button("Draft Alt Text") { editor?.draftAltText() }
+            Divider()
+            Button("Delete Step") { editor?.deleteStep() }
+        }
+
+        CommandMenu("Markdown") {
+            Button("Bold") { send("mdBold:") }.keyboardShortcut("b")
+            Button("Italic") { send("mdItalic:") }.keyboardShortcut("i")
+            Button("Code") { send("mdCode:") }.keyboardShortcut("e")
+            Button("Link…") { send("mdLink:") }.keyboardShortcut("k")
+            Divider()
+            Button("Numbered List") { send("mdNumberedList:") }.keyboardShortcut("7", modifiers: [.command, .shift])
+            Button("Bulleted List") { send("mdBulletList:") }.keyboardShortcut("7", modifiers: [.command, .option])
+            Divider()
+            Button(editor?.showPreview == true ? "Edit Markdown" : "Preview Markdown") { editor?.showPreview.toggle() }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+        }
+
+        CommandGroup(after: .sidebar) {
+            Button("Toggle Inspector") { editor?.showInspector.toggle() }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+        }
+    }
+
+    private func send(_ selector: String) {
+        NSApp.sendAction(Selector(selector), to: nil, from: nil)
+    }
+}
+
+struct SettingsView: View {
+    @AppStorage("globalHotKeyEnabled") private var hotKey = true
+    @AppStorage("hideDuringCapture") private var hide = true
+    @AppStorage("includeCursor") private var cursor = false
+    @AppStorage("editorFontSize") private var fontSize = 14.0
+
+    var body: some View {
+        Form {
+            Section("Capture") {
+                Toggle("Capture with ⌘⇧8 from any app", isOn: $hotKey)
+                    .onChange(of: hotKey) { HotKeyCenter.shared.register() }
+                Toggle("Hide this app while capturing", isOn: $hide)
+                Toggle("Include the pointer in full-screen and delayed captures", isOn: $cursor)
+            }
+            Section("Editor") {
+                Picker("Text size", selection: $fontSize) {
+                    Text("Small").tag(13.0)
+                    Text("Medium").tag(14.0)
+                    Text("Large").tag(17.0)
+                    Text("Extra Large").tag(21.0)
+                }
+            }
+            Section("Style Defaults") {
+                ForEach(AnnotationKind.allCases) { kind in
+                    LabeledContent(kind.displayName) {
+                        Button("Reset") { PresetStore.shared.resetDefault(for: kind) }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 460)
+    }
+}

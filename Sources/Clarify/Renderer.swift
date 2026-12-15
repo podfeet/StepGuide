@@ -1,0 +1,341 @@
+import AppKit
+import ImageIO
+import UniformTypeIdentifiers
+
+// MARK: - Image decoding cache
+
+enum ImageStore {
+    private static let cache = NSCache<NSString, CGImage>()
+
+    static func cgImage(id: String, data: Data?) -> CGImage? {
+        if let c = cache.object(forKey: id as NSString) { return c }
+        guard let data, let img = decode(data) else { return nil }
+        cache.setObject(img, forKey: id as NSString)
+        return img
+    }
+
+    static func decode(_ data: Data) -> CGImage? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(src, 0, nil)
+    }
+
+    /// The image's size in points, using its DPI (Retina screenshots are 144 DPI).
+    static func pointSize(of data: Data) -> CGSize? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? CGFloat,
+              let h = props[kCGImagePropertyPixelHeight] as? CGFloat
+        else { return nil }
+        let dpi = (props[kCGImagePropertyDPIWidth] as? CGFloat) ?? 72
+        let scale = max(1, dpi / 72)
+        return CGSize(width: w / scale, height: h / scale)
+    }
+
+    static func pngData(_ image: CGImage, dpi: CGFloat = 144) -> Data? {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi] as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return data as Data
+    }
+
+    /// Turns any image data (JPEG, TIFF, HEIC…) into PNG; PNG passes through unchanged.
+    static func normalized(_ data: Data) -> Data? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        if (CGImageSourceGetType(src) as String?) == UTType.png.identifier { return data }
+        guard let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
+        return pngData(img, dpi: 72)
+    }
+}
+
+// MARK: - Geometry shared by drawing, hit testing and accessibility
+
+enum CanvasGeometry {
+    static func textAttributes(_ a: Annotation) -> [NSAttributedString.Key: Any] {
+        let p = NSMutableParagraphStyle()
+        p.lineBreakMode = .byWordWrapping
+        return [
+            .font: NSFont.systemFont(ofSize: a.style.fontSize, weight: .semibold),
+            .foregroundColor: a.style.textColor.nsColor,
+            .paragraphStyle: p,
+        ]
+    }
+
+    static let textPadding: CGFloat = 8
+    static let maxTextWidth: CGFloat = 360
+
+    static func textSize(_ a: Annotation) -> CGSize {
+        let s = NSAttributedString(string: a.text.isEmpty ? " " : a.text, attributes: textAttributes(a))
+        let r = s.boundingRect(with: CGSize(width: maxTextWidth, height: .greatestFiniteMagnitude),
+                               options: [.usesLineFragmentOrigin, .usesFontLeading])
+        return CGSize(width: ceil(r.width), height: ceil(r.height))
+    }
+
+    static func bounds(of a: Annotation) -> CGRect {
+        switch a.kind {
+        case .counter:
+            let r = a.style.size
+            return CGRect(x: a.start.x - r, y: a.start.y - r, width: r * 2, height: r * 2)
+        case .text:
+            let s = textSize(a)
+            return CGRect(x: a.start.x, y: a.start.y, width: s.width + textPadding * 2, height: s.height + textPadding * 2)
+        case .arrow:
+            return a.rect.insetBy(dx: -a.style.size / 2 - 2, dy: -a.style.size / 2 - 2)
+        default:
+            return a.rect
+        }
+    }
+
+    static func hitTest(_ p: CGPoint, in canvas: StepCanvas, tolerance: CGFloat = 6) -> UUID? {
+        for a in canvas.annotations.reversed() {
+            switch a.kind {
+            case .arrow:
+                if distance(p, segmentFrom: a.start, to: a.end) <= max(tolerance + 2, a.style.lineWidth) { return a.id }
+            case .counter:
+                if hypot(p.x - a.start.x, p.y - a.start.y) <= a.style.size + tolerance { return a.id }
+            default:
+                if bounds(of: a).insetBy(dx: -tolerance, dy: -tolerance).contains(p) { return a.id }
+            }
+        }
+        return nil
+    }
+
+    static func distance(_ p: CGPoint, segmentFrom a: CGPoint, to b: CGPoint) -> CGFloat {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let len2 = dx * dx + dy * dy
+        guard len2 > 0 else { return hypot(p.x - a.x, p.y - a.y) }
+        let t = max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+        return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+    }
+
+    /// Drag handles: two ends for arrows, four corners for boxes, none for counters and text.
+    static func handles(of a: Annotation) -> [CGPoint] {
+        switch a.kind {
+        case .arrow: return [a.start, a.end]
+        case .counter, .text: return []
+        default:
+            let r = a.rect
+            return [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
+                    CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY)]
+        }
+    }
+
+    static func moveHandle(_ index: Int, of a: inout Annotation, to p: CGPoint) {
+        if a.kind == .arrow {
+            if index == 0 { a.start = p } else { a.end = p }
+            return
+        }
+        let corners = handles(of: a)
+        guard corners.indices.contains(index) else { return }
+        a.start = corners[3 - index]
+        a.end = p
+    }
+
+    static func arrowPath(from s: CGPoint, to e: CGPoint, width w: CGFloat, head h: CGFloat, heads: ArrowHeads) -> CGPath {
+        let len = hypot(e.x - s.x, e.y - s.y)
+        let path = CGMutablePath()
+        guard len > 0.5 else { return path }
+        let angle = atan2(e.y - s.y, e.x - s.x)
+        let hw = w / 2
+        let headLen = heads == .none ? 0 : min(h, len * (heads == .both ? 0.45 : 0.8))
+        let headHalf = max(headLen * 0.55, hw * 1.8)
+        var pts: [CGPoint]
+        switch heads {
+        case .none:
+            pts = [.init(x: 0, y: -hw), .init(x: len, y: -hw), .init(x: len, y: hw), .init(x: 0, y: hw)]
+        case .end:
+            pts = [.init(x: 0, y: -hw), .init(x: len - headLen, y: -hw), .init(x: len - headLen, y: -headHalf),
+                   .init(x: len, y: 0),
+                   .init(x: len - headLen, y: headHalf), .init(x: len - headLen, y: hw), .init(x: 0, y: hw)]
+        case .both:
+            pts = [.init(x: 0, y: 0), .init(x: headLen, y: -headHalf), .init(x: headLen, y: -hw),
+                   .init(x: len - headLen, y: -hw), .init(x: len - headLen, y: -headHalf), .init(x: len, y: 0),
+                   .init(x: len - headLen, y: headHalf), .init(x: len - headLen, y: hw),
+                   .init(x: headLen, y: hw), .init(x: headLen, y: headHalf)]
+        }
+        let t = CGAffineTransform(translationX: s.x, y: s.y).rotated(by: angle)
+        path.addLines(between: pts, transform: t)
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - Drawing (one renderer for the screen and for export)
+
+struct CanvasRenderer {
+    let canvas: StepCanvas
+    let counterStart: Int
+    let counterStyle: CounterStyle
+    let images: [String: Data]
+
+    init(step: Step, canvas: StepCanvas? = nil, images: [String: Data]) {
+        self.canvas = canvas ?? step.canvas
+        self.counterStart = step.counterStart
+        self.counterStyle = step.counterStyle
+        self.images = images
+    }
+
+    /// Draws into a context whose origin is top-left with y pointing down.
+    func draw(in ctx: CGContext) {
+        ctx.saveGState()
+        ctx.setFillColor(canvas.background.cgColor)
+        ctx.fill(CGRect(origin: .zero, size: canvas.size))
+
+        for img in canvas.images {
+            guard let cg = ImageStore.cgImage(id: img.imageID, data: images[img.imageID]) else { continue }
+            ctx.saveGState()
+            if img.shadow { ctx.setShadow(offset: CGSize(width: 0, height: -3), blur: 10, color: CGColor(gray: 0, alpha: 0.45)) }
+            Self.drawImage(cg, in: img.frame, ctx: ctx)
+            ctx.restoreGState()
+            if img.border {
+                ctx.setStrokeColor(CGColor(gray: 0.6, alpha: 1)); ctx.setLineWidth(1)
+                ctx.stroke(img.frame.insetBy(dx: 0.5, dy: 0.5))
+            }
+        }
+
+        // Blur sits right on top of the pictures, under every other annotation.
+        for a in canvas.annotations where a.kind == .blur { drawBlur(a, ctx: ctx) }
+
+        var counter = 0
+        for a in canvas.annotations where a.kind != .blur {
+            ctx.saveGState()
+            if a.style.shadow { ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 5, color: CGColor(gray: 0, alpha: 0.5)) }
+            switch a.kind {
+            case .arrow: drawArrow(a, ctx: ctx)
+            case .rectangle: drawBox(a, ctx: ctx, ellipse: false)
+            case .ellipse: drawBox(a, ctx: ctx, ellipse: true)
+            case .highlight:
+                ctx.setBlendMode(.multiply)
+                ctx.setFillColor(a.style.fill.cgColor)
+                ctx.fill(a.rect)
+            case .text: drawText(a, ctx: ctx)
+            case .counter:
+                drawCounter(a, label: counterStyle.label(counterStart + counter), ctx: ctx)
+                counter += 1
+            case .blur: break
+            }
+            ctx.restoreGState()
+        }
+        ctx.restoreGState()
+    }
+
+    static func drawImage(_ img: CGImage, in r: CGRect, ctx: CGContext) {
+        ctx.saveGState()
+        ctx.translateBy(x: r.minX, y: r.maxY)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.draw(img, in: CGRect(origin: .zero, size: r.size))
+        ctx.restoreGState()
+    }
+
+    private func drawArrow(_ a: Annotation, ctx: CGContext) {
+        let path = CanvasGeometry.arrowPath(from: a.start, to: a.end, width: a.style.lineWidth,
+                                            head: a.style.size, heads: a.style.arrowHeads)
+        ctx.addPath(path)
+        ctx.setFillColor(a.style.stroke.cgColor)
+        ctx.fillPath()
+    }
+
+    private func drawBox(_ a: Annotation, ctx: CGContext, ellipse: Bool) {
+        let r = a.rect
+        let path = ellipse ? CGPath(ellipseIn: r, transform: nil)
+            : CGPath(roundedRect: r, cornerWidth: min(a.style.cornerRadius, r.width / 2),
+                     cornerHeight: min(a.style.cornerRadius, r.height / 2), transform: nil)
+        if a.style.filled {
+            ctx.addPath(path); ctx.setFillColor(a.style.fill.cgColor); ctx.fillPath()
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+        }
+        if a.style.lineWidth > 0 {
+            ctx.addPath(path)
+            ctx.setStrokeColor(a.style.stroke.cgColor)
+            ctx.setLineWidth(a.style.lineWidth)
+            ctx.strokePath()
+        }
+    }
+
+    private func drawCounter(_ a: Annotation, label: String, ctx: CGContext) {
+        let r = CanvasGeometry.bounds(of: a)
+        ctx.addEllipse(in: r); ctx.setFillColor(a.style.fill.cgColor); ctx.fillPath()
+        ctx.setShadow(offset: .zero, blur: 0, color: nil)
+        if a.style.lineWidth > 0 {
+            ctx.addEllipse(in: r.insetBy(dx: a.style.lineWidth / 2, dy: a.style.lineWidth / 2))
+            ctx.setStrokeColor(a.style.stroke.cgColor); ctx.setLineWidth(a.style.lineWidth); ctx.strokePath()
+        }
+        let fontSize = min(a.style.fontSize, a.style.size * (label.count > 1 ? 0.95 : 1.2))
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: fontSize, weight: .bold),
+            .foregroundColor: a.style.textColor.nsColor,
+        ]
+        let s = NSAttributedString(string: label, attributes: attrs)
+        let size = s.size()
+        Self.withFlippedAppKit(ctx) {
+            s.draw(at: CGPoint(x: r.midX - size.width / 2, y: r.midY - size.height / 2))
+        }
+    }
+
+    private func drawText(_ a: Annotation, ctx: CGContext) {
+        let r = CanvasGeometry.bounds(of: a)
+        if a.style.filled {
+            ctx.addPath(CGPath(roundedRect: r, cornerWidth: min(a.style.cornerRadius, r.height / 2),
+                               cornerHeight: min(a.style.cornerRadius, r.height / 2), transform: nil))
+            ctx.setFillColor(a.style.fill.cgColor); ctx.fillPath()
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+        }
+        let s = NSAttributedString(string: a.text.isEmpty ? "Text" : a.text, attributes: CanvasGeometry.textAttributes(a))
+        let p = CanvasGeometry.textPadding
+        Self.withFlippedAppKit(ctx) {
+            s.draw(with: r.insetBy(dx: p, dy: p), options: [.usesLineFragmentOrigin, .usesFontLeading])
+        }
+    }
+
+    private func drawBlur(_ a: Annotation, ctx: CGContext) {
+        let area = a.rect
+        guard area.width > 1, area.height > 1 else { return }
+        for img in canvas.images {
+            let overlap = area.intersection(img.frame)
+            guard !overlap.isNull, overlap.width > 1, overlap.height > 1,
+                  let cg = ImageStore.cgImage(id: img.imageID, data: images[img.imageID]) else { continue }
+            let sx = CGFloat(cg.width) / img.frame.width, sy = CGFloat(cg.height) / img.frame.height
+            let px = CGRect(x: (overlap.minX - img.frame.minX) * sx, y: (overlap.minY - img.frame.minY) * sy,
+                            width: overlap.width * sx, height: overlap.height * sy).integral
+            guard let crop = cg.cropping(to: px) else { continue }
+            let block = max(4, a.style.size)
+            let w = max(1, Int(overlap.width / block)), h = max(1, Int(overlap.height / block))
+            guard let small = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+            small.interpolationQuality = .medium
+            small.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+            guard let tiny = small.makeImage() else { continue }
+            ctx.saveGState()
+            ctx.interpolationQuality = .none
+            Self.drawImage(tiny, in: overlap, ctx: ctx)
+            ctx.restoreGState()
+        }
+    }
+
+    static func withFlippedAppKit(_ ctx: CGContext, _ body: () -> Void) {
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
+        body()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    // MARK: Export
+
+    func makeImage(scale: CGFloat = 2) -> CGImage? {
+        let w = Int(ceil(canvas.size.width * scale)), h = Int(ceil(canvas.size.height * scale))
+        guard w > 0, h > 0,
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: scale, y: -scale)
+        draw(in: ctx)
+        return ctx.makeImage()
+    }
+
+    func pngData(scale: CGFloat = 2) -> Data? {
+        makeImage(scale: scale).flatMap { ImageStore.pngData($0, dpi: 72 * scale) }
+    }
+}

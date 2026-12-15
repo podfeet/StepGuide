@@ -1,0 +1,305 @@
+import AppKit
+import SwiftUI
+
+/// The step's image canvas: draws with the shared renderer, handles mouse and keyboard editing,
+/// and exposes every annotation to VoiceOver as its own element.
+struct CanvasView: View {
+    let step: Step
+    @Bindable var editor: EditorState
+    let availableWidth: CGFloat
+
+    @State private var draft: StepCanvas?
+    @State private var drag: DragMode?
+    @FocusState private var focused: Bool
+
+    private enum DragMode {
+        case create(UUID)
+        case move(UUID, Annotation)
+        case resize(UUID, Int)
+        case moveImage(UUID, CGRect)
+        case crop(CGRect)
+        case none
+    }
+
+    private var canvas: StepCanvas { draft ?? step.canvas }
+    private var zoom: CGFloat {
+        guard canvas.size.width > 0 else { return 1 }
+        return min(1, max(0.1, availableWidth / canvas.size.width))
+    }
+
+    var body: some View {
+        let c = canvas
+        let z = zoom
+        let texts = OCRStore.shared.canvasTexts(step.canvas, images: editor.doc.images)
+
+        ZStack(alignment: .topLeading) {
+            Canvas { ctx, _ in
+                ctx.scaleBy(x: z, y: z)
+                let renderer = CanvasRenderer(step: step, canvas: c, images: editor.doc.images)
+                ctx.withCGContext { renderer.draw(in: $0) }
+            }
+            .frame(width: c.size.width * z, height: c.size.height * z)
+            .accessibilityHidden(true)
+
+            selectionOverlay(c, zoom: z)
+            cropOverlay(zoom: z)
+            accessibilityElements(c, zoom: z, texts: texts)
+        }
+        .frame(width: c.size.width * z, height: c.size.height * z, alignment: .topLeading)
+        .clipShape(Rectangle())
+        .overlay(Rectangle().strokeBorder(focused ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: focused ? 2 : 1))
+        .contentShape(Rectangle())
+        .gesture(dragGesture(zoom: z))
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onDeleteCommand { editor.deleteSelection() }
+        .onMoveCommand { dir in
+            let flags = NSEvent.modifierFlags
+            let amount: CGFloat = flags.contains(.shift) ? 10 : 1
+            var dx: CGFloat = 0, dy: CGFloat = 0
+            switch dir {
+            case .left: dx = -amount
+            case .right: dx = amount
+            case .up: dy = -amount
+            case .down: dy = amount
+            @unknown default: break
+            }
+            editor.nudge(dx: dx, dy: dy, resize: flags.contains(.option))
+        }
+        .onKeyPress(.tab) {
+            editor.cycleSelection(backwards: NSEvent.modifierFlags.contains(.shift))
+            return .handled
+        }
+        .onKeyPress(.escape) {
+            if editor.selectedAnnotationID != nil || editor.selectedImageID != nil {
+                editor.selectedAnnotationID = nil; editor.selectedImageID = nil
+            } else { editor.tool = .select }
+            return .handled
+        }
+        .onKeyPress(.return) {
+            // Return places the current tool's annotation in the middle, ready to nudge with the arrow keys.
+            guard let kind = editor.tool.kind else { return .ignored }
+            let mid = CGPoint(x: c.size.width / 2, y: c.size.height / 2)
+            editor.place(kind, at: CGRect(x: mid.x - 50, y: mid.y - 15, width: 100, height: 30))
+            return .handled
+        }
+        .onKeyPress { press in
+            guard press.modifiers.isEmpty || press.modifiers == .shift,
+                  let ch = press.characters.lowercased().first,
+                  let tool = Tool.allCases.first(where: { $0.key == ch }) else { return .ignored }
+            editor.tool = tool
+            editor.announce("\(tool.label) tool")
+            return .handled
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Canvas")
+        .accessibilityValue("\(c.images.count) image\(c.images.count == 1 ? "" : "s"), \(c.annotations.count) annotation\(c.annotations.count == 1 ? "" : "s"). Tool: \(editor.tool.label)")
+        .accessibilityHint("Tab moves between annotations. Arrow keys move the selection; Option-arrow resizes. Return adds the current tool's annotation.")
+    }
+
+    // MARK: Overlays
+
+    @ViewBuilder
+    private func selectionOverlay(_ c: StepCanvas, zoom z: CGFloat) -> some View {
+        if let a = c.annotations.first(where: { $0.id == editor.selectedAnnotationID }) {
+            let b = CanvasGeometry.bounds(of: a)
+            Rectangle()
+                .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .frame(width: b.width * z + 8, height: b.height * z + 8)
+                .offset(x: b.minX * z - 4, y: b.minY * z - 4)
+                .allowsHitTesting(false)
+            ForEach(Array(CanvasGeometry.handles(of: a).enumerated()), id: \.offset) { _, p in
+                Circle().fill(.white).overlay(Circle().stroke(Color.accentColor, lineWidth: 1.5))
+                    .frame(width: 10, height: 10)
+                    .offset(x: p.x * z - 5, y: p.y * z - 5)
+                    .allowsHitTesting(false)
+            }
+        } else if let img = c.images.first(where: { $0.id == editor.selectedImageID }) {
+            Rectangle()
+                .strokeBorder(Color.accentColor, lineWidth: 2)
+                .frame(width: img.frame.width * z, height: img.frame.height * z)
+                .offset(x: img.frame.minX * z, y: img.frame.minY * z)
+                .allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder
+    private func cropOverlay(zoom z: CGFloat) -> some View {
+        if case let .crop(r) = drag, r.width > 0 {
+            Rectangle()
+                .fill(Color.accentColor.opacity(0.12))
+                .overlay(Rectangle().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+                .frame(width: r.width * z, height: r.height * z)
+                .offset(x: r.minX * z, y: r.minY * z)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func accessibilityElements(_ c: StepCanvas, zoom z: CGFloat, texts: [(text: String, rect: CGRect)]) -> some View {
+        ForEach(c.annotations) { a in
+            let b = CanvasGeometry.bounds(of: a)
+            let selected = a.id == editor.selectedAnnotationID
+            Rectangle()
+                .fill(Color.white.opacity(0.001))
+                .frame(width: max(4, b.width * z), height: max(4, b.height * z))
+                .offset(x: b.minX * z, y: b.minY * z)
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityLabel(AnnotationDescriber.describe(a, step: step, texts: texts))
+                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { select(a) }
+                .accessibilityAction(named: "Delete") { select(a); editor.deleteSelection() }
+                .accessibilityAction(named: "Move left 10 points") { select(a); editor.nudge(dx: -10, dy: 0) }
+                .accessibilityAction(named: "Move right 10 points") { select(a); editor.nudge(dx: 10, dy: 0) }
+                .accessibilityAction(named: "Move up 10 points") { select(a); editor.nudge(dx: 0, dy: -10) }
+                .accessibilityAction(named: "Move down 10 points") { select(a); editor.nudge(dx: 0, dy: 10) }
+                .accessibilityAction(named: "Make larger") { select(a); editor.nudge(dx: 8, dy: 8, resize: true) }
+                .accessibilityAction(named: "Make smaller") { select(a); editor.nudge(dx: -8, dy: -8, resize: true) }
+                .modifier(CounterActions(isCounter: a.kind == .counter, editor: editor, select: { select(a) }))
+        }
+    }
+
+    private func select(_ a: Annotation) {
+        editor.selectedAnnotationID = a.id
+        editor.selectedImageID = nil
+        focused = true
+    }
+
+    // MARK: Mouse
+
+    private func dragGesture(zoom z: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { v in
+                let start = CGPoint(x: v.startLocation.x / z, y: v.startLocation.y / z)
+                let cur = CGPoint(x: v.location.x / z, y: v.location.y / z)
+                if drag == nil { begin(at: start, zoom: z) }
+                update(start: start, current: cur)
+            }
+            .onEnded { v in
+                let start = CGPoint(x: v.startLocation.x / z, y: v.startLocation.y / z)
+                let cur = CGPoint(x: v.location.x / z, y: v.location.y / z)
+                finish(start: start, current: cur)
+            }
+    }
+
+    private func begin(at p: CGPoint, zoom z: CGFloat) {
+        focused = true
+        var c = step.canvas
+        switch editor.tool {
+        case .select:
+            if let sel = c.annotations.first(where: { $0.id == editor.selectedAnnotationID }),
+               let h = CanvasGeometry.handles(of: sel).firstIndex(where: { hypot($0.x - p.x, $0.y - p.y) <= 8 / z }) {
+                drag = .resize(sel.id, h)
+            } else if let id = CanvasGeometry.hitTest(p, in: c, tolerance: 5 / z),
+                      let a = c.annotations.first(where: { $0.id == id }) {
+                editor.selectedAnnotationID = id
+                editor.selectedImageID = nil
+                drag = .move(id, a)
+            } else if let img = c.images.last(where: { $0.frame.contains(p) }) {
+                editor.selectedAnnotationID = nil
+                editor.selectedImageID = img.id
+                drag = .moveImage(img.id, img.frame)
+            } else {
+                editor.selectedAnnotationID = nil
+                editor.selectedImageID = nil
+                drag = DragMode.none
+            }
+        case .crop:
+            drag = .crop(.zero)
+        default:
+            guard let kind = editor.tool.kind else { return }
+            var a = Annotation(kind: kind, start: p, end: p, style: PresetStore.shared.style(for: kind))
+            if kind == .text { a.text = "Text" }
+            c.annotations.append(a)
+            editor.selectedAnnotationID = a.id
+            editor.selectedImageID = nil
+            drag = .create(a.id)
+        }
+        draft = c
+    }
+
+    private func update(start: CGPoint, current: CGPoint) {
+        guard var c = draft, let mode = drag else { return }
+        let d = CGSize(width: current.x - start.x, height: current.y - start.y)
+        switch mode {
+        case let .create(id):
+            if let i = c.annotations.firstIndex(where: { $0.id == id }) {
+                if [.counter, .text].contains(c.annotations[i].kind) { c.annotations[i].start = current }
+                else { c.annotations[i].end = constrained(from: start, to: current, kind: c.annotations[i].kind) }
+            }
+        case let .move(id, original):
+            if let i = c.annotations.firstIndex(where: { $0.id == id }) {
+                var a = original; a.offset(by: d); c.annotations[i] = a
+            }
+        case let .resize(id, h):
+            if let i = c.annotations.firstIndex(where: { $0.id == id }) {
+                CanvasGeometry.moveHandle(h, of: &c.annotations[i], to: current)
+            }
+        case let .moveImage(id, frame):
+            if let i = c.images.firstIndex(where: { $0.id == id }) {
+                c.images[i].frame = frame.offsetBy(dx: d.width, dy: d.height)
+            }
+        case .crop:
+            drag = .crop(CGRect(x: min(start.x, current.x), y: min(start.y, current.y),
+                                width: abs(d.width), height: abs(d.height)))
+        case .none: break
+        }
+        draft = c
+    }
+
+    /// Shift keeps arrows at 45° steps and boxes square.
+    private func constrained(from s: CGPoint, to p: CGPoint, kind: AnnotationKind) -> CGPoint {
+        guard NSEvent.modifierFlags.contains(.shift) else { return p }
+        let dx = p.x - s.x, dy = p.y - s.y
+        if kind == .arrow {
+            let angle = (atan2(dy, dx) / (.pi / 4)).rounded() * (.pi / 4)
+            let len = hypot(dx, dy)
+            return CGPoint(x: s.x + cos(angle) * len, y: s.y + sin(angle) * len)
+        }
+        let m = max(abs(dx), abs(dy))
+        return CGPoint(x: s.x + (dx < 0 ? -m : m), y: s.y + (dy < 0 ? -m : m))
+    }
+
+    private func finish(start: CGPoint, current: CGPoint) {
+        defer { draft = nil; drag = nil }
+        guard var c = draft, let mode = drag else { return }
+        switch mode {
+        case let .create(id):
+            guard let i = c.annotations.firstIndex(where: { $0.id == id }) else { return }
+            var a = c.annotations[i]
+            if a.kind.isBoxed || a.kind == .arrow, hypot(current.x - start.x, current.y - start.y) < 4 {
+                // A plain click makes a default-sized shape.
+                if a.kind == .arrow { a.end = start; a.start = CGPoint(x: start.x - 80, y: start.y + 60) }
+                else { a.start = CGPoint(x: start.x - 60, y: start.y - 25); a.end = CGPoint(x: start.x + 60, y: start.y + 25) }
+            }
+            c.annotations.remove(at: i)
+            editor.updateStep { $0.canvas = c }
+            editor.addAnnotation(a)
+            return
+        case let .crop(r):
+            editor.crop(to: r)
+            return
+        case .none:
+            return
+        default:
+            break
+        }
+        if c != step.canvas { editor.updateStep { $0.canvas = c } }
+    }
+}
+
+private struct CounterActions: ViewModifier {
+    let isCounter: Bool
+    let editor: EditorState
+    let select: () -> Void
+    func body(content: Content) -> some View {
+        if isCounter {
+            content
+                .accessibilityAction(named: "Move earlier in sequence") { select(); editor.moveCounter(-1) }
+                .accessibilityAction(named: "Move later in sequence") { select(); editor.moveCounter(1) }
+        } else {
+            content
+        }
+    }
+}

@@ -1,0 +1,261 @@
+{
+ "subject": "Fix Mobile Numbers",
+ "summary": "Tell **two mobile numbers** apart in Contacts.",
+ "autoNumber": true,
+ "formatVersion": 1,
+ "steps": [
+  {
+   "id": "BA1186B5-0145-47E2-B680-0BF588B6717C",
+   "title": "Open Sally and Bob",
+   "text": "1. Tap Sally\n2. Tap mobile",
+   "level": 0,
+   "mediaPosition": "textAbove",
+   "canvas": {
+    "size": [
+     1280,
+     720
+    ],
+    "background": {
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "a": 1
+    },
+    "images": [
+     {
+      "id": "7CDE44C9-78E9-4047-8D51-B1AC2AAF60FB",
+      "imageID": "IMG1",
+      "frame": [
+       [
+        0,
+        0
+       ],
+       [
+        1280,
+        720
+       ]
+      ],
+      "border": false,
+      "shadow": false
+     }
+    ],
+    "annotations": [
+     {
+      "id": "69D834BE-35B9-4F55-9DA1-9DE80AA2AF6C",
+      "kind": "rectangle",
+      "start": [
+       700,
+       180
+      ],
+      "end": [
+       960,
+       240
+      ],
+      "style": {
+       "stroke": {
+        "r": 0.86,
+        "g": 0.13,
+        "b": 0.15,
+        "a": 1
+       },
+       "fill": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+       },
+       "textColor": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+       },
+       "lineWidth": 4,
+       "cornerRadius": 6,
+       "filled": false,
+       "shadow": false,
+       "fontSize": 18,
+       "size": 16,
+       "arrowHeads": "end"
+      },
+      "text": ""
+     },
+     {
+      "id": "2D17427B-76A4-474D-A0DC-1DEDA8D72503",
+      "kind": "counter",
+      "start": [
+       240,
+       210
+      ],
+      "end": [
+       240,
+       210
+      ],
+      "style": {
+       "stroke": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+       },
+       "fill": {
+        "r": 0.86,
+        "g": 0.13,
+        "b": 0.15,
+        "a": 1
+       },
+       "textColor": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+       },
+       "lineWidth": 2,
+       "cornerRadius": 6,
+       "filled": true,
+       "shadow": true,
+       "fontSize": 16,
+       "size": 15,
+       "arrowHeads": "end"
+      },
+      "text": ""
+     },
+     {
+      "id": "C79B61AA-F8B8-48E5-8585-D8AE1701D097",
+      "kind": "counter",
+      "start": [
+       680,
+       210
+      ],
+      "end": [
+       680,
+       210
+      ],
+      "style": {
+       "stroke": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+       },
+       "fill": {
+        "r": 0.86,
+        "g": 0.13,
+        "b": 0.15,
+        "a": 1
+       },
+       "textColor": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+       },
+       "lineWidth": 2,
+       "cornerRadius": 6,
+       "filled": true,
+       "shadow": true,
+       "fontSize": 16,
+       "size": 15,
+       "arrowHeads": "end"
+      },
+      "text": ""
+     },
+     {
+      "id": "D7F6F43B-076F-48EC-A2A8-46A8FD755ABF",
+      "kind": "arrow",
+      "start": [
+       400,
+       500
+      ],
+      "end": [
+       690,
+       250
+      ],
+      "style": {
+       "stroke": {
+        "r": 0.86,
+        "g": 0.13,
+        "b": 0.15,
+        "a": 1
+       },
+       "fill": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+       },
+       "textColor": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+       },
+       "lineWidth": 6,
+       "cornerRadius": 6,
+       "filled": false,
+       "shadow": false,
+       "fontSize": 18,
+       "size": 24,
+       "arrowHeads": "end"
+      },
+      "text": ""
+     }
+    ]
+   },
+   "altText": "",
+   "counterStart": 1,
+   "counterStyle": "numbers",
+   "excludeFromNumbering": false
+  },
+  {
+   "id": "75E25359-B3F9-4018-B23F-F2ABB58A0679",
+   "title": "Edit card",
+   "text": "Click `Edit`, then **Done**.",
+   "level": 0,
+   "mediaPosition": "textAbove",
+   "canvas": {
+    "size": [
+     0,
+     0
+    ],
+    "background": {
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "a": 1
+    },
+    "images": [],
+    "annotations": []
+   },
+   "altText": "",
+   "counterStart": 1,
+   "counterStyle": "numbers",
+   "excludeFromNumbering": false
+  },
+  {
+   "id": "9A7F1878-B33E-4545-BDD4-F50CC248F584",
+   "title": "Enter Sally",
+   "text": "Type *Sally* as the custom label.",
+   "level": 1,
+   "mediaPosition": "textAbove",
+   "canvas": {
+    "size": [
+     0,
+     0
+    ],
+    "background": {
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "a": 1
+    },
+    "images": [],
+    "annotations": []
+   },
+   "altText": "",
+   "counterStart": 1,
+   "counterStyle": "numbers",
+   "excludeFromNumbering": false
+  }
+ ]
+}

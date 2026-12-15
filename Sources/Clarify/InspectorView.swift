@@ -1,0 +1,330 @@
+import SwiftUI
+
+struct InspectorView: View {
+    @Bindable var editor: EditorState
+
+    var body: some View {
+        Form {
+            if let a = editor.selectedAnnotation {
+                AnnotationInspector(annotation: a, editor: editor)
+            } else if let step = editor.currentStep, let img = step.canvas.images.first(where: { $0.id == editor.selectedImageID }) {
+                ImageInspector(image: img, editor: editor)
+            } else if let step = editor.currentStep {
+                StepInspector(step: step, editor: editor)
+            } else {
+                DocumentInspector(editor: editor)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Helpers
+
+private func colorBinding(_ get: @escaping () -> RGBA, _ set: @escaping (RGBA) -> Void) -> Binding<Color> {
+    Binding(get: { get().color }, set: { set(RGBA($0)) })
+}
+
+private struct LabeledSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var body: some View {
+        LabeledContent(title) {
+            HStack {
+                Slider(value: $value, in: range).accessibilityLabel(title)
+                    .accessibilityValue("\(Int(value))")
+                Text("\(Int(value))").monospacedDigit().frame(width: 28, alignment: .trailing).accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+// MARK: - Annotation
+
+struct AnnotationInspector: View {
+    let annotation: Annotation
+    @Bindable var editor: EditorState
+    @FocusState private var textFocused: Bool
+    @State private var presetName = ""
+    @State private var askingPresetName = false
+
+    private var presets: PresetStore { PresetStore.shared }
+
+    private func binding<T>(_ kp: WritableKeyPath<Annotation, T>) -> Binding<T> {
+        let id = annotation.id
+        return Binding(
+            get: { editor.currentStep?.canvas.annotations.first { $0.id == id }?[keyPath: kp] ?? annotation[keyPath: kp] },
+            set: { v in editor.updateAnnotation(id) { $0[keyPath: kp] = v } })
+    }
+
+    var body: some View {
+        let a = annotation
+        let kind = a.kind
+        Section {
+            if kind == .text {
+                TextField("Text", text: binding(\.text), axis: .vertical)
+                    .lineLimit(2...6)
+                    .focused($textFocused)
+                    .onAppear { if editor.focusAnnotationText { textFocused = true; editor.focusAnnotationText = false } }
+                    .onChange(of: editor.focusAnnotationText) { if editor.focusAnnotationText { textFocused = true; editor.focusAnnotationText = false } }
+            }
+            if kind == .counter, let step = editor.currentStep {
+                LabeledContent("Number", value: step.counterLabel(for: a.id) ?? "")
+                HStack {
+                    Button("Earlier") { editor.moveCounter(-1) }
+                    Button("Later") { editor.moveCounter(1) }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Move in sequence")
+                if let item = step.listItem(forCounter: a.id) {
+                    LabeledContent("List item", value: item)
+                }
+            }
+        } header: {
+            Label(kind.displayName, systemImage: kind.symbol)
+        }
+
+        Section("Style") {
+            switch kind {
+            case .arrow:
+                ColorPicker("Color", selection: colorBinding({ binding(\.style.stroke).wrappedValue }, { binding(\.style.stroke).wrappedValue = $0 }))
+                LabeledSlider(title: "Thickness", value: binding(\.style.lineWidth), range: 1...24)
+                LabeledSlider(title: "Head size", value: binding(\.style.size), range: 6...60)
+                Picker("Heads", selection: binding(\.style.arrowHeads)) {
+                    ForEach(ArrowHeads.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                Toggle("Shadow", isOn: binding(\.style.shadow))
+            case .rectangle, .ellipse:
+                ColorPicker("Border", selection: colorBinding({ binding(\.style.stroke).wrappedValue }, { binding(\.style.stroke).wrappedValue = $0 }), supportsOpacity: true)
+                LabeledSlider(title: "Thickness", value: binding(\.style.lineWidth), range: 0...20)
+                if kind == .rectangle { LabeledSlider(title: "Corner radius", value: binding(\.style.cornerRadius), range: 0...40) }
+                Toggle("Fill", isOn: binding(\.style.filled))
+                if a.style.filled {
+                    ColorPicker("Fill color", selection: colorBinding({ binding(\.style.fill).wrappedValue }, { binding(\.style.fill).wrappedValue = $0 }), supportsOpacity: true)
+                }
+                Toggle("Shadow", isOn: binding(\.style.shadow))
+            case .highlight:
+                ColorPicker("Color", selection: colorBinding({ binding(\.style.fill).wrappedValue }, { binding(\.style.fill).wrappedValue = $0 }), supportsOpacity: true)
+            case .text:
+                ColorPicker("Text color", selection: colorBinding({ binding(\.style.textColor).wrappedValue }, { binding(\.style.textColor).wrappedValue = $0 }))
+                LabeledSlider(title: "Font size", value: binding(\.style.fontSize), range: 9...48)
+                Toggle("Background", isOn: binding(\.style.filled))
+                if a.style.filled {
+                    ColorPicker("Background color", selection: colorBinding({ binding(\.style.fill).wrappedValue }, { binding(\.style.fill).wrappedValue = $0 }), supportsOpacity: true)
+                    LabeledSlider(title: "Corner radius", value: binding(\.style.cornerRadius), range: 0...24)
+                }
+                Toggle("Shadow", isOn: binding(\.style.shadow))
+            case .counter:
+                ColorPicker("Fill", selection: colorBinding({ binding(\.style.fill).wrappedValue }, { binding(\.style.fill).wrappedValue = $0 }))
+                ColorPicker("Number", selection: colorBinding({ binding(\.style.textColor).wrappedValue }, { binding(\.style.textColor).wrappedValue = $0 }))
+                ColorPicker("Border", selection: colorBinding({ binding(\.style.stroke).wrappedValue }, { binding(\.style.stroke).wrappedValue = $0 }))
+                LabeledSlider(title: "Border width", value: binding(\.style.lineWidth), range: 0...8)
+                LabeledSlider(title: "Size", value: binding(\.style.size), range: 8...48)
+                LabeledSlider(title: "Font size", value: binding(\.style.fontSize), range: 8...48)
+                Toggle("Shadow", isOn: binding(\.style.shadow))
+            case .blur:
+                LabeledSlider(title: "Block size", value: binding(\.style.size), range: 4...40)
+            }
+        }
+
+        Section("Presets") {
+            Menu("Apply Preset") {
+                let list = presets.presets(for: kind)
+                if list.isEmpty { Text("No saved presets") }
+                ForEach(list) { p in
+                    Button(p.name) { editor.updateAnnotation(a.id) { $0.style = p.style } }
+                }
+                if !list.isEmpty {
+                    Divider()
+                    Menu("Apply to All \(kind.displayName)s in Guide") {
+                        ForEach(list) { p in
+                            Button(p.name) { editor.applyStyleToAll(p.style, kind: kind, wholeDocument: true) }
+                        }
+                    }
+                    Menu("Delete Preset") {
+                        ForEach(list) { p in Button(p.name) { presets.remove(p) } }
+                    }
+                }
+            }
+            Button("Save Style as Preset…") { presetName = ""; askingPresetName = true }
+            Button("Use This Style for New \(kind.displayName)s") { presets.setDefault(a.style, for: kind); editor.announce("Default saved") }
+            Button("Apply This Style to All in Step") { editor.applyStyleToAll(a.style, kind: kind, wholeDocument: false) }
+        }
+        .alert("Save Preset", isPresented: $askingPresetName) {
+            TextField("Name", text: $presetName)
+            Button("Save") { if !presetName.isEmpty { presets.add(presetName, kind: kind, style: a.style) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Name this \(kind.displayName.lowercased()) style.")
+        }
+
+        Section {
+            Button("Delete \(kind.displayName)", role: .destructive) { editor.deleteSelection() }
+        }
+    }
+}
+
+// MARK: - Image
+
+struct ImageInspector: View {
+    let image: PlacedImage
+    @Bindable var editor: EditorState
+
+    private func update(_ body: @escaping (inout PlacedImage) -> Void) {
+        let id = image.id
+        editor.updateStep { s in
+            if let i = s.canvas.images.firstIndex(where: { $0.id == id }) { body(&s.canvas.images[i]) }
+            s.canvas.fitToContent()
+        }
+    }
+
+    var body: some View {
+        Section("Image") {
+            Toggle("Border", isOn: Binding(get: { image.border }, set: { v in update { $0.border = v } }))
+            Toggle("Drop shadow", isOn: Binding(get: { image.shadow }, set: { v in update { $0.shadow = v } }))
+            LabeledContent("Size", value: "\(Int(image.frame.width)) × \(Int(image.frame.height))")
+            HStack {
+                Button("Smaller") { update { $0.frame.size = CGSize(width: $0.frame.width * 0.8, height: $0.frame.height * 0.8) } }
+                Button("Larger") { update { $0.frame.size = CGSize(width: $0.frame.width * 1.25, height: $0.frame.height * 1.25) } }
+            }
+        }
+        Section {
+            Button("Replace with New Capture") { editor.capture(.interactive, intent: .replaceImage) }
+            Button("Remove Image", role: .destructive) { editor.removeSelectedImage() }
+        }
+    }
+}
+
+// MARK: - Step
+
+struct StepInspector: View {
+    let step: Step
+    @Bindable var editor: EditorState
+
+    private func b<T>(_ kp: WritableKeyPath<Step, T>) -> Binding<T> {
+        Binding(get: { editor.currentStep?[keyPath: kp] ?? step[keyPath: kp] },
+                set: { v in editor.updateStep { $0[keyPath: kp] = v } })
+    }
+
+    var body: some View {
+        Section("Step") {
+            Picker("Layout", selection: b(\.mediaPosition)) {
+                ForEach(MediaPosition.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            Toggle("Leave out of numbering", isOn: b(\.excludeFromNumbering))
+        }
+        if !step.canvas.images.isEmpty {
+            Section {
+                TextField("Describe the image for people who can't see it", text: b(\.altText), axis: .vertical)
+                    .lineLimit(3...8)
+                    .accessibilityLabel("Alt text")
+                Button("Draft from Screenshot Text") { editor.draftAltText() }
+            } header: {
+                Text("Alt Text")
+            } footer: {
+                if step.altText.isEmpty { Text("Missing. Alt text is read aloud by screen readers in HTML exports.").foregroundStyle(.orange) }
+            }
+            Section("Counters") {
+                Stepper("Start at \(step.counterStyle.label(step.counterStart))", value: b(\.counterStart), in: 1...999)
+                Picker("Style", selection: b(\.counterStyle)) {
+                    ForEach(CounterStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                Button("Add List Items for Counters") { editor.addListItemsForCounters() }
+            }
+            Section("Canvas") {
+                ColorPicker("Background", selection: colorBinding({ b(\.canvas.background).wrappedValue }, { b(\.canvas.background).wrappedValue = $0 }))
+                LabeledContent("Size", value: "\(Int(step.canvas.size.width)) × \(Int(step.canvas.size.height))")
+                HStack {
+                    Button("Add Margin") {
+                        editor.updateStep { s in
+                            let m: CGFloat = 40
+                            for i in s.canvas.images.indices { s.canvas.images[i].frame = s.canvas.images[i].frame.offsetBy(dx: m, dy: m) }
+                            for i in s.canvas.annotations.indices { s.canvas.annotations[i].offset(by: CGSize(width: m, height: m)) }
+                            s.canvas.size = CGSize(width: s.canvas.size.width + m * 2, height: s.canvas.size.height + m * 2)
+                        }
+                    }
+                    .help("Add room around the image for callouts")
+                    Button("Fit to Content") {
+                        editor.updateStep { s in
+                            let r = s.canvas.contentBounds
+                            guard !r.isNull else { return }
+                            let d = CGSize(width: -max(0, r.minX), height: -max(0, r.minY))
+                            for i in s.canvas.images.indices { s.canvas.images[i].frame = s.canvas.images[i].frame.offsetBy(dx: d.width, dy: d.height) }
+                            for i in s.canvas.annotations.indices { s.canvas.annotations[i].offset(by: d) }
+                            s.canvas.fitToContent()
+                        }
+                    }
+                }
+            }
+        }
+        Section {
+            Button("Delete Step", role: .destructive) { editor.deleteStep() }
+        }
+    }
+}
+
+// MARK: - Document
+
+struct DocumentInspector: View {
+    @Bindable var editor: EditorState
+    var body: some View {
+        Section("Guide") {
+            Toggle("Number steps automatically", isOn: editor.document.guide.autoNumber)
+            LabeledContent("Steps", value: "\(editor.doc.guide.steps.count)")
+            let missing = editor.doc.guide.steps.filter { !$0.canvas.images.isEmpty && $0.altText.isEmpty }.count
+            LabeledContent("Missing alt text", value: "\(missing)")
+        }
+        Section("Layout for All Steps") {
+            Button("Swap Text and Image Position") { editor.swapMediaPosition(all: true) }
+        }
+    }
+}
+
+// MARK: - Place at text (keyboard and VoiceOver friendly placement)
+
+struct PlaceAtTextSheet: View {
+    @Bindable var editor: EditorState
+    @State private var search = ""
+    @State private var kind: AnnotationKind = .counter
+    @State private var selection: Int?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let step = editor.currentStep
+        let texts = step.map { OCRStore.shared.canvasTexts($0.canvas, images: editor.doc.images) } ?? []
+        let filtered = Array(texts.enumerated()).filter { search.isEmpty || $0.element.text.localizedCaseInsensitiveContains(search) }
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Add Annotation at Text").font(.title2.bold())
+            Text("Choose text found in the screenshot. The annotation is placed next to it, or around it.")
+                .foregroundStyle(.secondary)
+            Picker("Annotation", selection: $kind) {
+                ForEach(AnnotationKind.allCases) { Label($0.displayName, systemImage: $0.symbol).tag($0) }
+            }
+            TextField("Search text", text: $search)
+                .textFieldStyle(.roundedBorder)
+            List(filtered, id: \.offset, selection: $selection) { item in
+                Text(item.element.text).tag(item.offset)
+            }
+            .frame(minHeight: 240)
+            .overlay {
+                if texts.isEmpty { ContentUnavailableView("No Text Found", systemImage: "text.magnifyingglass", description: Text("Text recognition may still be running.")) }
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Add") {
+                    if let i = selection, texts.indices.contains(i) {
+                        editor.place(kind, at: texts[i].rect)
+                    }
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(selection == nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 440, height: 520)
+        .onAppear { if let k = editor.tool.kind { kind = k } }
+    }
+}

@@ -1,0 +1,308 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+extension UTType {
+    static let clarifyDocument = UTType(exportedAs: "app.clarify.document", conformingTo: .package)
+}
+
+// MARK: - Color
+
+struct RGBA: Codable, Hashable {
+    var r: Double, g: Double, b: Double, a: Double
+
+    static let red = RGBA(r: 0.86, g: 0.13, b: 0.15, a: 1)
+    static let white = RGBA(r: 1, g: 1, b: 1, a: 1)
+    static let black = RGBA(r: 0, g: 0, b: 0, a: 1)
+    static let yellow = RGBA(r: 1, g: 0.9, b: 0.1, a: 0.45)
+    static let clear = RGBA(r: 1, g: 1, b: 1, a: 0)
+    static let blue = RGBA(r: 0.0, g: 0.42, b: 0.9, a: 1)
+
+    init(r: Double, g: Double, b: Double, a: Double) { self.r = r; self.g = g; self.b = b; self.a = a }
+
+    init(_ color: Color) {
+        let ns = NSColor(color).usingColorSpace(.sRGB) ?? .black
+        self.init(r: Double(ns.redComponent), g: Double(ns.greenComponent), b: Double(ns.blueComponent), a: Double(ns.alphaComponent))
+    }
+
+    var color: Color { Color(.sRGB, red: r, green: g, blue: b, opacity: a) }
+    var cgColor: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: a) }
+    var nsColor: NSColor { NSColor(srgbRed: r, green: g, blue: b, alpha: a) }
+    var hex: String { String(format: "#%02X%02X%02X", Int(r * 255), Int(g * 255), Int(b * 255)) }
+
+    /// A plain-language color name, so VoiceOver users hear "red" rather than a number.
+    var name: String {
+        let ns = nsColor.usingColorSpace(.deviceRGB) ?? nsColor
+        var h: CGFloat = 0, s: CGFloat = 0, v: CGFloat = 0, al: CGFloat = 0
+        ns.getHue(&h, saturation: &s, brightness: &v, alpha: &al)
+        if v < 0.15 { return "black" }
+        if s < 0.12 { return v > 0.85 ? "white" : "gray" }
+        let deg = h * 360
+        switch deg {
+        case ..<15, 345...: return "red"
+        case ..<40: return "orange"
+        case ..<70: return "yellow"
+        case ..<165: return "green"
+        case ..<200: return "teal"
+        case ..<255: return "blue"
+        case ..<290: return "purple"
+        default: return "pink"
+        }
+    }
+}
+
+// MARK: - Annotations
+
+enum AnnotationKind: String, Codable, CaseIterable, Identifiable {
+    case arrow, rectangle, ellipse, highlight, text, counter, blur
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .arrow: "Arrow"
+        case .rectangle: "Rectangle"
+        case .ellipse: "Ellipse"
+        case .highlight: "Highlight"
+        case .text: "Text"
+        case .counter: "Counter"
+        case .blur: "Blur"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .arrow: "arrow.up.right"
+        case .rectangle: "rectangle"
+        case .ellipse: "circle"
+        case .highlight: "highlighter"
+        case .text: "textformat"
+        case .counter: "1.circle.fill"
+        case .blur: "eye.slash"
+        }
+    }
+
+    /// Kinds defined by a box (two corners) rather than a point or a line.
+    var isBoxed: Bool { [.rectangle, .ellipse, .highlight, .blur].contains(self) }
+}
+
+enum ArrowHeads: String, Codable, CaseIterable {
+    case end, both, none
+    var displayName: String {
+        switch self {
+        case .end: "One end"
+        case .both: "Both ends"
+        case .none: "No heads (line)"
+        }
+    }
+}
+
+struct AnnotationStyle: Codable, Hashable {
+    var stroke: RGBA = .red
+    var fill: RGBA = .white
+    var textColor: RGBA = .white
+    var lineWidth: Double = 4
+    var cornerRadius: Double = 6
+    var filled: Bool = false
+    var shadow: Bool = false
+    var fontSize: Double = 18
+    /// Counter radius, or arrow head length.
+    var size: Double = 16
+    var arrowHeads: ArrowHeads = .end
+
+    static func builtInDefault(for kind: AnnotationKind) -> AnnotationStyle {
+        var s = AnnotationStyle()
+        switch kind {
+        case .arrow:
+            s.lineWidth = 6; s.size = 24
+        case .rectangle, .ellipse:
+            s.lineWidth = 4
+        case .highlight:
+            s.fill = .yellow; s.filled = true; s.lineWidth = 0
+        case .text:
+            s.stroke = .clear; s.fill = RGBA(r: 0.1, g: 0.1, b: 0.12, a: 0.92); s.filled = true
+            s.textColor = .white; s.fontSize = 16; s.cornerRadius = 8; s.lineWidth = 0
+        case .counter:
+            s.stroke = .white; s.fill = .red; s.filled = true; s.textColor = .white
+            s.lineWidth = 2; s.size = 15; s.fontSize = 16; s.shadow = true
+        case .blur:
+            s.size = 10; s.lineWidth = 0
+        }
+        return s
+    }
+}
+
+struct Annotation: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var kind: AnnotationKind
+    var start: CGPoint
+    var end: CGPoint
+    var style: AnnotationStyle
+    var text: String = ""
+
+    var rect: CGRect {
+        CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
+               width: abs(end.x - start.x), height: abs(end.y - start.y))
+    }
+
+    mutating func offset(by d: CGSize) {
+        start.x += d.width; start.y += d.height
+        end.x += d.width; end.y += d.height
+    }
+}
+
+// MARK: - Canvas & steps
+
+struct PlacedImage: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var imageID: String
+    var frame: CGRect
+    var border: Bool = false
+    var shadow: Bool = false
+}
+
+struct StepCanvas: Codable, Hashable {
+    var size: CGSize = .zero
+    var background: RGBA = .white
+    var images: [PlacedImage] = []
+    var annotations: [Annotation] = []
+
+    var isEmpty: Bool { images.isEmpty && annotations.isEmpty }
+
+    /// The smallest canvas that holds every image and annotation.
+    var contentBounds: CGRect {
+        var r = CGRect.null
+        for i in images { r = r.union(i.frame) }
+        for a in annotations { r = r.union(CanvasGeometry.bounds(of: a)) }
+        return r
+    }
+
+    mutating func fitToContent(padding: CGFloat = 0) {
+        let r = contentBounds
+        guard !r.isNull else { return }
+        size = CGSize(width: ceil(r.maxX + padding), height: ceil(r.maxY + padding))
+    }
+
+    func counterIndex(of id: UUID) -> Int? {
+        annotations.filter { $0.kind == .counter }.firstIndex { $0.id == id }
+    }
+}
+
+enum CounterStyle: String, Codable, CaseIterable {
+    case numbers, letters, lowercase
+    var displayName: String {
+        switch self {
+        case .numbers: "1, 2, 3"
+        case .letters: "A, B, C"
+        case .lowercase: "a, b, c"
+        }
+    }
+    func label(_ n: Int) -> String {
+        switch self {
+        case .numbers: return "\(n)"
+        case .letters, .lowercase:
+            var n = max(1, n), s = ""
+            while n > 0 { n -= 1; s = String(UnicodeScalar(65 + n % 26)!) + s; n /= 26 }
+            return self == .letters ? s : s.lowercased()
+        }
+    }
+}
+
+enum MediaPosition: String, Codable, CaseIterable {
+    case textAbove, textBelow
+    var displayName: String { self == .textAbove ? "Text above image" : "Text below image" }
+}
+
+struct Step: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var title: String = ""
+    var text: String = ""
+    var level: Int = 0
+    var mediaPosition: MediaPosition = .textAbove
+    var canvas = StepCanvas()
+    var altText: String = ""
+    var counterStart: Int = 1
+    var counterStyle: CounterStyle = .numbers
+    var excludeFromNumbering = false
+
+    func counterLabel(for id: UUID) -> String? {
+        guard let i = canvas.counterIndex(of: id) else { return nil }
+        return counterStyle.label(counterStart + i)
+    }
+
+    /// Numbered list items in the step's Markdown, in order. Item n pairs with counter n.
+    var orderedListItems: [String] {
+        MarkdownParser.parse(text).flatMap { block -> [String] in
+            if case let .list(ordered, _, items) = block, ordered { return items.filter { $0.indent == 0 }.map(\.text) }
+            return []
+        }
+    }
+
+    func listItem(forCounter id: UUID) -> String? {
+        guard let i = canvas.counterIndex(of: id) else { return nil }
+        let items = orderedListItems
+        return i < items.count ? items[i] : nil
+    }
+}
+
+struct Guide: Codable {
+    var subject: String = ""
+    var summary: String = ""
+    var steps: [Step] = []
+    var autoNumber = true
+    var formatVersion = 1
+
+    /// "1", "2", "2.1"… for each numbered step.
+    func numberLabels() -> [UUID: String] {
+        var result: [UUID: String] = [:]
+        var counters: [Int] = []
+        for step in steps where !step.excludeFromNumbering {
+            let lvl = max(0, step.level)
+            if counters.count > lvl + 1 { counters.removeLast(counters.count - lvl - 1) }
+            while counters.count < lvl + 1 { counters.append(0) }
+            counters[lvl] += 1
+            result[step.id] = counters.map(String.init).joined(separator: ".")
+        }
+        return result
+    }
+}
+
+// MARK: - File document (a package: document.json + images/)
+
+struct GuideDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.clarifyDocument] }
+
+    var guide = Guide()
+    /// Image bytes by image ID. Never removed while open, so undo can always bring an image back.
+    var images: [String: Data] = [:]
+
+    init() {}
+
+    init(configuration: ReadConfiguration) throws {
+        guard let wrappers = configuration.file.fileWrappers,
+              let json = wrappers["document.json"]?.regularFileContents
+        else { throw CocoaError(.fileReadCorruptFile) }
+        guide = try JSONDecoder().decode(Guide.self, from: json)
+        if let imgs = wrappers["images"]?.fileWrappers {
+            for (name, w) in imgs {
+                if let d = w.regularFileContents { images[(name as NSString).deletingPathExtension] = d }
+            }
+        }
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let json = try encoder.encode(guide)
+        let used = Set(guide.steps.flatMap { $0.canvas.images.map(\.imageID) })
+        var imageWrappers: [String: FileWrapper] = [:]
+        for id in used {
+            guard let d = images[id] else { continue }
+            let w = FileWrapper(regularFileWithContents: d)
+            w.preferredFilename = id + ".png"
+            imageWrappers[id + ".png"] = w
+        }
+        return FileWrapper(directoryWithFileWrappers: [
+            "document.json": FileWrapper(regularFileWithContents: json),
+            "images": FileWrapper(directoryWithFileWrappers: imageWrappers),
+        ])
+    }
+}

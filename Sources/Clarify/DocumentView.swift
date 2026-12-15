@@ -1,0 +1,358 @@
+import SwiftUI
+
+struct DocumentView: View {
+    @Binding var document: GuideDocument
+    let fileURL: URL?
+    @State private var editor = EditorState()
+    @Environment(\.controlActiveState) private var activeState
+
+    var body: some View {
+        let _ = editor.attach($document, fileURL: fileURL)
+        NavigationSplitView {
+            StepSidebar(editor: editor)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
+        } detail: {
+            Group {
+                if let id = editor.selectedStepID, id != EditorState.overviewID, let binding = editor.stepBinding(id) {
+                    StepEditorView(step: binding, editor: editor)
+                } else {
+                    OverviewView(editor: editor)
+                }
+            }
+            .inspector(isPresented: $editor.showInspector) {
+                InspectorView(editor: editor)
+                    .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
+            }
+        }
+        .toolbar { toolbarContent }
+        .sheet(isPresented: $editor.showPlaceAtText) { PlaceAtTextSheet(editor: editor) }
+        .focusedSceneValue(\.editor, editor)
+        .onAppear {
+            CaptureRouter.shared.activeEditor = editor
+            if document.guide.steps.isEmpty { editor.selectedStepID = EditorState.overviewID }
+        }
+        .onChange(of: fileURL) { editor.fileURL = fileURL }
+        .onChange(of: activeState) {
+            if activeState == .key { CaptureRouter.shared.activeEditor = editor }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItemGroup(placement: .navigation) {
+            Menu {
+                Button("Capture Window or Area") { editor.capture(.interactive, intent: .newStep) }
+                Button("Capture Full Screen") { editor.capture(.fullScreen, intent: .newStep) }
+                Divider()
+                Button("New Step from Clipboard") { editor.pasteImage() }
+                Button("New Step from File…") { editor.importImageFiles() }
+                Button("New Step Without Image") { editor.addStep() }
+            } label: {
+                Label("Capture", systemImage: "camera")
+            } primaryAction: {
+                editor.capture(.interactive, intent: .newStep)
+            }
+            .help("Capture a screenshot as a new step (⌘⇧8). Click and hold for more options.")
+
+            Picker(selection: $editor.captureDelay) {
+                ForEach([0, 2, 4, 6, 8], id: \.self) { s in
+                    Text(s == 0 ? "No delay" : "\(s) seconds").tag(s)
+                }
+            } label: {
+                Label("Delay", systemImage: editor.captureDelay == 0 ? "timer" : "timer.circle.fill")
+            }
+            .pickerStyle(.menu)
+            .help("Capture delay. Delayed captures take the whole screen so open menus stay visible; crop afterwards.")
+            .accessibilityLabel("Capture delay")
+
+            Button { editor.capture(.interactive, intent: .replaceImage) } label: {
+                Label("Replace Image", systemImage: "arrow.triangle.2.circlepath.camera")
+            }
+            .help("Replace this step's image with a new capture")
+            .disabled(editor.currentStep == nil)
+        }
+
+        ToolbarItem(placement: .principal) {
+            Picker("Tool", selection: $editor.tool) {
+                ForEach(Tool.allCases) { tool in
+                    Label(tool.label, systemImage: tool.symbol)
+                        .help("\(tool.label) (\(String(tool.key).uppercased()))")
+                        .tag(tool)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelStyle(.iconOnly)
+            .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
+            .accessibilityLabel("Annotation tool")
+        }
+
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button { editor.showPlaceAtText = true } label: {
+                Label("Add at Text", systemImage: "text.viewfinder")
+            }
+            .help("Add an annotation next to text found in the screenshot")
+            .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
+
+            Menu {
+                ExportMenuItems(editor: editor)
+            } label: {
+                Label("Export", systemImage: "square.and.arrow.up")
+            }
+            .help("Export the guide")
+
+            Button { editor.showInspector.toggle() } label: {
+                Label("Inspector", systemImage: "sidebar.right")
+            }
+            .help("Show or hide the inspector (⌥⌘I)")
+        }
+    }
+}
+
+struct ExportMenuItems: View {
+    let editor: EditorState
+    var body: some View {
+        Button("Export as PDF…") { Exporter.run(.pdf, editor: editor) }
+        Button("Export as HTML…") { Exporter.run(.html, editor: editor) }
+        Button("Export as Markdown…") { Exporter.run(.markdown, editor: editor) }
+        Divider()
+        Button("Copy Step Image") { editor.copyStepImage() }.disabled(editor.currentStep == nil)
+        Button("Save Step Image…") { editor.saveStepImage() }.disabled(editor.currentStep == nil)
+    }
+}
+
+// MARK: - Sidebar
+
+struct StepSidebar: View {
+    @Bindable var editor: EditorState
+
+    var body: some View {
+        let guide = editor.doc.guide
+        let numbers = guide.numberLabels()
+        List(selection: Binding(get: { editor.selectedStepID }, set: { editor.select(step: $0) })) {
+            Label(guide.subject.isEmpty ? "Overview" : guide.subject, systemImage: "doc.richtext")
+                .tag(EditorState.overviewID)
+                .accessibilityLabel("Overview: \(guide.subject.isEmpty ? "untitled guide" : guide.subject)")
+
+            Section("Steps") {
+                ForEach(guide.steps) { step in
+                    let number = guide.autoNumber ? numbers[step.id] : nil
+                    StepRow(step: step, number: number)
+                        .tag(step.id)
+                        .contextMenu {
+                            Button("Indent") { editor.select(step: step.id); editor.indent(1) }
+                            Button("Outdent") { editor.select(step: step.id); editor.indent(-1) }
+                            Button("Duplicate") { editor.select(step: step.id); editor.duplicateStep() }
+                            Divider()
+                            Button("Delete Step", role: .destructive) { editor.deleteStep(step.id) }
+                        }
+                        .accessibilityActions {
+                            Button("Indent") { editor.select(step: step.id); editor.indent(1) }
+                            Button("Outdent") { editor.select(step: step.id); editor.indent(-1) }
+                            Button("Move up") { editor.select(step: step.id); editor.moveStep(-1) }
+                            Button("Move down") { editor.select(step: step.id); editor.moveStep(1) }
+                            Button("Delete") { editor.deleteStep(step.id) }
+                        }
+                }
+                .onMove { editor.moveSteps(from: $0, to: $1) }
+                .onDelete { idx in idx.map { guide.steps[$0].id }.forEach { editor.deleteStep($0) } }
+            }
+        }
+        .listStyle(.sidebar)
+        .overlay {
+            if guide.steps.isEmpty {
+                ContentUnavailableView {
+                    Label("No Steps Yet", systemImage: "camera.viewfinder")
+                } description: {
+                    Text("Press ⌘⇧8 anywhere to capture a screenshot as a step.")
+                } actions: {
+                    Button("Capture") { editor.capture(.interactive, intent: .newStep) }
+                    Button("Add Step Without Image") { editor.addStep() }
+                }
+                .padding(.top, 80)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack {
+                Button { editor.addStep() } label: { Image(systemName: "plus") }
+                    .help("Add a step without an image").accessibilityLabel("Add step")
+                Button { editor.deleteStep() } label: { Image(systemName: "minus") }
+                    .help("Delete the selected step").accessibilityLabel("Delete step")
+                    .disabled(editor.currentStep == nil)
+                Spacer()
+                Button { editor.indent(-1) } label: { Image(systemName: "decrease.indent") }
+                    .help("Outdent (⌘[)").accessibilityLabel("Outdent step")
+                Button { editor.indent(1) } label: { Image(systemName: "increase.indent") }
+                    .help("Indent (⌘])").accessibilityLabel("Indent step")
+            }
+            .buttonStyle(.borderless)
+            .padding(8)
+            .disabled(editor.doc.guide.steps.isEmpty && false)
+        }
+    }
+}
+
+struct StepRow: View {
+    let step: Step
+    let number: String?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let number {
+                Text(number)
+                    .font(.callout.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 22, alignment: .leading)
+            }
+            Text(step.title.isEmpty ? "Untitled step" : step.title)
+                .lineLimit(2)
+                .foregroundStyle(step.title.isEmpty ? .secondary : .primary)
+            Spacer(minLength: 0)
+            if !step.canvas.images.isEmpty && step.altText.isEmpty {
+                Image(systemName: "exclamationmark.circle")
+                    .foregroundStyle(.orange)
+                    .help("No alt text")
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.leading, CGFloat(step.level) * 16)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([number.map { "Step \($0)" }, step.title.isEmpty ? "Untitled" : step.title].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([
+            "level \(step.level + 1)",
+            step.canvas.images.isEmpty ? "no image" : "\(step.canvas.annotations.count) annotations",
+            !step.canvas.images.isEmpty && step.altText.isEmpty ? "missing alt text" : nil,
+        ].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+// MARK: - Overview (document title and description)
+
+struct OverviewView: View {
+    @Bindable var editor: EditorState
+    @AppStorage("editorFontSize") private var fontSize = 14.0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                TextField("Guide title", text: editor.document.guide.subject, axis: .vertical)
+                    .font(.system(size: 28, weight: .bold))
+                    .textFieldStyle(.plain)
+                    .accessibilityLabel("Guide title")
+                Text("Description").font(.headline).foregroundStyle(.secondary)
+                MarkdownEditor(text: editor.document.guide.summary, fontSize: fontSize,
+                               accessibilityLabel: "Guide description, Markdown",
+                               placeholder: "What does this guide help someone do?")
+                    .padding(6)
+                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+                Toggle("Number steps automatically", isOn: editor.document.guide.autoNumber)
+                Divider()
+                let numbers = editor.doc.guide.numberLabels()
+                Text("\(editor.doc.guide.steps.count) steps").font(.headline).foregroundStyle(.secondary)
+                ForEach(editor.doc.guide.steps) { step in
+                    Button {
+                        editor.select(step: step.id)
+                    } label: {
+                        StepRow(step: step, number: editor.doc.guide.autoNumber ? numbers[step.id] : nil)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(28)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .navigationTitle(editor.doc.guide.subject.isEmpty ? "Overview" : editor.doc.guide.subject)
+    }
+}
+
+// MARK: - Step editor
+
+struct StepEditorView: View {
+    @Binding var step: Step
+    @Bindable var editor: EditorState
+    @AppStorage("editorFontSize") private var fontSize = 14.0
+
+    var body: some View {
+        let numbers = editor.doc.guide.numberLabels()
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        if editor.doc.guide.autoNumber, let n = numbers[step.id] {
+                            Text(n).font(.system(size: 22, weight: .bold)).monospacedDigit().foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
+                        TextField("Step title", text: $step.title, axis: .vertical)
+                            .font(.system(size: 22, weight: .bold))
+                            .textFieldStyle(.plain)
+                            .accessibilityLabel("Step \(numbers[step.id] ?? "") title")
+                    }
+                    if step.mediaPosition == .textAbove {
+                        textSection
+                        canvasSection(width: geo.size.width - 56)
+                    } else {
+                        canvasSection(width: geo.size.width - 56)
+                        textSection
+                    }
+                }
+                .padding(28)
+            }
+        }
+        .navigationTitle(step.title.isEmpty ? "Untitled step" : step.title)
+    }
+
+    private var textSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Instructions").font(.headline).foregroundStyle(.secondary)
+                Spacer()
+                Picker("View", selection: $editor.showPreview) {
+                    Text("Edit").tag(false)
+                    Text("Preview").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .accessibilityLabel("Text view mode")
+            }
+            if editor.showPreview {
+                MarkdownPreview(markdown: step.text, fontSize: fontSize)
+                    .padding(10)
+                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+            } else {
+                MarkdownEditor(text: $step.text, fontSize: fontSize, accessibilityLabel: "Step instructions, Markdown")
+                    .padding(6)
+                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func canvasSection(width: CGFloat) -> some View {
+        if step.canvas.images.isEmpty {
+            HStack(spacing: 12) {
+                Button { editor.capture(.interactive, intent: .addImage) } label: { Label("Capture Image", systemImage: "camera") }
+                Button { editor.pasteImage(intent: .addImage) } label: { Label("Paste Image", systemImage: "doc.on.clipboard") }
+                Button { editor.importImageFiles(intent: .addImage) } label: { Label("Choose File…", systemImage: "photo") }
+            }
+            .frame(maxWidth: .infinity, minHeight: 120)
+            .background(RoundedRectangle(cornerRadius: 10).strokeBorder(.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [6, 4])))
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                CanvasView(step: step, editor: editor, availableWidth: max(200, width))
+                HStack(spacing: 14) {
+                    Button { editor.capture(.interactive, intent: .addImage) } label: { Label("Add Image", systemImage: "plus.viewfinder") }
+                        .help("Capture another image into this step")
+                    Button { editor.copyStepImage() } label: { Label("Copy Image", systemImage: "doc.on.doc") }
+                        .help("Copy the annotated image to the clipboard")
+                    Spacer()
+                    if step.canvas.annotations.contains(where: { $0.kind == .counter }) {
+                        Button { editor.addListItemsForCounters() } label: { Label("List Items for Counters", systemImage: "list.number") }
+                            .help("Add numbered list items to the text so each counter has an instruction")
+                    }
+                }
+                .buttonStyle(.borderless)
+                .font(.callout)
+            }
+        }
+    }
+}

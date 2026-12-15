@@ -1,0 +1,460 @@
+import AppKit
+import SwiftUI
+
+enum Tool: String, CaseIterable, Identifiable {
+    case select, arrow, rectangle, ellipse, highlight, text, counter, blur, crop
+    var id: String { rawValue }
+
+    var kind: AnnotationKind? { AnnotationKind(rawValue: rawValue) }
+
+    var label: String {
+        switch self {
+        case .select: "Select"
+        case .crop: "Crop"
+        default: kind!.displayName
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .select: "cursorarrow"
+        case .crop: "crop"
+        default: kind!.symbol
+        }
+    }
+
+    /// Single-key shortcut on the canvas.
+    var key: Character {
+        switch self {
+        case .select: "v"
+        case .arrow: "a"
+        case .rectangle: "r"
+        case .ellipse: "o"
+        case .highlight: "h"
+        case .text: "t"
+        case .counter: "n"
+        case .blur: "b"
+        case .crop: "c"
+        }
+    }
+}
+
+enum CaptureIntent { case newStep, replaceImage, addImage }
+
+/// Per-window editing state, plus every action that changes the document.
+@MainActor @Observable
+final class EditorState {
+    static let overviewID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+
+    var selectedStepID: UUID? = EditorState.overviewID
+    var selectedAnnotationID: UUID?
+    var selectedImageID: UUID?
+    var tool: Tool = .select
+    var showInspector = true
+    var showPreview = false
+    var captureDelay = 0
+    var showPlaceAtText = false
+    var focusAnnotationText = false
+    var presetNameRequest = false
+
+    @ObservationIgnored var document: Binding<GuideDocument>!
+    @ObservationIgnored var fileURL: URL?
+
+    func attach(_ binding: Binding<GuideDocument>, fileURL: URL?) {
+        document = binding
+        self.fileURL = fileURL
+    }
+
+    // MARK: Lookups
+
+    var doc: GuideDocument { document.wrappedValue }
+    var stepIndex: Int? { doc.guide.steps.firstIndex { $0.id == selectedStepID } }
+    var currentStep: Step? { stepIndex.map { doc.guide.steps[$0] } }
+    var selectedAnnotation: Annotation? {
+        currentStep?.canvas.annotations.first { $0.id == selectedAnnotationID }
+    }
+
+    func stepBinding(_ id: UUID) -> Binding<Step>? {
+        guard doc.guide.steps.contains(where: { $0.id == id }) else { return nil }
+        return Binding(
+            get: { [weak self] in self?.doc.guide.steps.first { $0.id == id } ?? Step() },
+            set: { [weak self] new in
+                guard let self, let i = self.doc.guide.steps.firstIndex(where: { $0.id == id }) else { return }
+                self.document.wrappedValue.guide.steps[i] = new
+            })
+    }
+
+    func updateStep(_ body: (inout Step) -> Void) {
+        guard let i = stepIndex else { return }
+        var s = doc.guide.steps[i]
+        body(&s)
+        if s != doc.guide.steps[i] { document.wrappedValue.guide.steps[i] = s }
+    }
+
+    func select(step id: UUID?) {
+        selectedStepID = id
+        selectedAnnotationID = nil
+        selectedImageID = nil
+    }
+
+    // MARK: Steps
+
+    func addStep(image: CapturedImage? = nil, title: String? = nil) {
+        var step = Step()
+        step.title = title ?? image?.title ?? ""
+        if let image, let placed = storeImage(image.data, at: .zero) {
+            step.canvas.images = [placed]
+            step.canvas.fitToContent()
+        }
+        if let i = stepIndex {
+            step.level = doc.guide.steps[i].level
+            document.wrappedValue.guide.steps.insert(step, at: i + 1)
+        } else {
+            document.wrappedValue.guide.steps.append(step)
+        }
+        select(step: step.id)
+        announce(image == nil ? "Added a step" : "Added a step with a screenshot")
+    }
+
+    func deleteStep(_ id: UUID? = nil) {
+        guard let id = id ?? selectedStepID, let i = doc.guide.steps.firstIndex(where: { $0.id == id }) else { return }
+        document.wrappedValue.guide.steps.remove(at: i)
+        let steps = doc.guide.steps
+        select(step: steps.isEmpty ? Self.overviewID : steps[min(i, steps.count - 1)].id)
+        announce("Step deleted")
+    }
+
+    func duplicateStep() {
+        guard let i = stepIndex else { return }
+        var copy = doc.guide.steps[i]
+        copy.id = UUID()
+        copy.canvas.annotations = copy.canvas.annotations.map { var a = $0; a.id = UUID(); return a }
+        copy.canvas.images = copy.canvas.images.map { var p = $0; p.id = UUID(); return p }
+        document.wrappedValue.guide.steps.insert(copy, at: i + 1)
+        select(step: copy.id)
+    }
+
+    func indent(_ delta: Int) {
+        guard let i = stepIndex else { return }
+        let maxLevel = i == 0 ? 0 : doc.guide.steps[i - 1].level + 1
+        let new = max(0, min(maxLevel, doc.guide.steps[i].level + delta))
+        guard new != doc.guide.steps[i].level else { NSSound.beep(); return }
+        document.wrappedValue.guide.steps[i].level = new
+        // Children of a step that is outdented come with it.
+        announce("Level \(new + 1)")
+    }
+
+    func moveStep(_ delta: Int) {
+        guard let i = stepIndex else { return }
+        let j = i + delta
+        guard doc.guide.steps.indices.contains(j) else { NSSound.beep(); return }
+        document.wrappedValue.guide.steps.swapAt(i, j)
+        announce("Moved to position \(j + 1)")
+    }
+
+    func moveSteps(from: IndexSet, to: Int) {
+        document.wrappedValue.guide.steps.move(fromOffsets: from, toOffset: to)
+    }
+
+    func swapMediaPosition(all: Bool) {
+        if all {
+            let target: MediaPosition = doc.guide.steps.first?.mediaPosition == .textAbove ? .textBelow : .textAbove
+            for i in doc.guide.steps.indices { document.wrappedValue.guide.steps[i].mediaPosition = target }
+            announce("All steps: \(target.displayName)")
+        } else {
+            updateStep { $0.mediaPosition = $0.mediaPosition == .textAbove ? .textBelow : .textAbove }
+            if let s = currentStep { announce(s.mediaPosition.displayName) }
+        }
+    }
+
+    // MARK: Images
+
+    private func storeImage(_ raw: Data, at origin: CGPoint) -> PlacedImage? {
+        guard let data = ImageStore.normalized(raw), let size = ImageStore.pointSize(of: data) else { return nil }
+        let id = UUID().uuidString
+        document.wrappedValue.images[id] = data
+        return PlacedImage(imageID: id, frame: CGRect(origin: origin, size: size))
+    }
+
+    func receive(_ shot: CapturedImage, intent: CaptureIntent) {
+        switch intent {
+        case .newStep:
+            addStep(image: shot)
+        case .addImage:
+            guard currentStep != nil else { addStep(image: shot); return }
+            let bottom = currentStep!.canvas.images.map(\.frame.maxY).max().map { $0 + 20 } ?? 0
+            guard let placed = storeImage(shot.data, at: CGPoint(x: 0, y: bottom)) else { return }
+            updateStep { $0.canvas.images.append(placed); $0.canvas.fitToContent() }
+            selectedImageID = placed.id
+            announce("Image added")
+        case .replaceImage:
+            guard let step = currentStep, !step.canvas.images.isEmpty else { addStep(image: shot); return }
+            let target = step.canvas.images.first { $0.id == selectedImageID } ?? step.canvas.images[0]
+            guard let placed = storeImage(shot.data, at: target.frame.origin) else { return }
+            updateStep { s in
+                if let i = s.canvas.images.firstIndex(where: { $0.id == target.id }) {
+                    s.canvas.images[i].imageID = placed.imageID
+                    s.canvas.images[i].frame.size = placed.frame.size
+                }
+                s.canvas.fitToContent()
+            }
+            announce("Image replaced")
+        }
+    }
+
+    func capture(_ mode: CaptureMode, intent: CaptureIntent, useDelay: Bool = true) {
+        let router = CaptureRouter.shared
+        guard !router.isCapturing else { return }
+        router.isCapturing = true
+        let delay = useDelay ? captureDelay : 0
+        Task {
+            let shot = await CaptureService.capture(mode: mode, delay: delay)
+            router.isCapturing = false
+            if let shot { receive(shot, intent: intent) }
+        }
+    }
+
+    func pasteImage(intent: CaptureIntent = .newStep) {
+        let pb = NSPasteboard.general
+        let data = pb.data(forType: .png) ?? pb.data(forType: .tiff)
+            ?? (pb.readObjects(forClasses: [NSURL.self]) as? [URL])?.first.flatMap { try? Data(contentsOf: $0) }
+        guard let data, ImageStore.decode(data) != nil else { NSSound.beep(); return }
+        receive(CapturedImage(data: data, title: nil), intent: intent)
+    }
+
+    func importImageFiles(intent: CaptureIntent = .newStep) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = intent == .newStep
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls {
+            if let data = try? Data(contentsOf: url) {
+                receive(CapturedImage(data: data, title: url.deletingPathExtension().lastPathComponent), intent: intent)
+            }
+        }
+    }
+
+    func removeSelectedImage() {
+        guard let id = selectedImageID else { return }
+        updateStep { $0.canvas.images.removeAll { $0.id == id } }
+        selectedImageID = nil
+        announce("Image removed")
+    }
+
+    /// Crops the whole canvas (images and annotations) to a rectangle.
+    func crop(to rect: CGRect) {
+        guard let step = currentStep else { return }
+        let r = rect.intersection(CGRect(origin: .zero, size: step.canvas.size)).integral
+        guard r.width > 8, r.height > 8 else { return }
+        var canvas = step.canvas
+        var newImages: [PlacedImage] = []
+        for var img in canvas.images {
+            let overlap = img.frame.intersection(r)
+            guard !overlap.isNull, overlap.width > 1, overlap.height > 1,
+                  let cg = ImageStore.cgImage(id: img.imageID, data: doc.images[img.imageID]) else { continue }
+            let sx = CGFloat(cg.width) / img.frame.width, sy = CGFloat(cg.height) / img.frame.height
+            let px = CGRect(x: (overlap.minX - img.frame.minX) * sx, y: (overlap.minY - img.frame.minY) * sy,
+                            width: overlap.width * sx, height: overlap.height * sy).integral
+            guard let cropped = cg.cropping(to: px), let data = ImageStore.pngData(cropped, dpi: 72 * sx) else { continue }
+            let id = UUID().uuidString
+            document.wrappedValue.images[id] = data
+            img.imageID = id
+            img.frame = CGRect(x: overlap.minX - r.minX, y: overlap.minY - r.minY, width: overlap.width, height: overlap.height)
+            newImages.append(img)
+        }
+        canvas.images = newImages
+        canvas.annotations = canvas.annotations.map { var a = $0; a.offset(by: CGSize(width: -r.minX, height: -r.minY)); return a }
+        canvas.size = r.size
+        updateStep { $0.canvas = canvas }
+        tool = .select
+        announce("Cropped")
+    }
+
+    // MARK: Annotations
+
+    func addAnnotation(_ a: Annotation) {
+        updateStep { $0.canvas.annotations.append(a) }
+        selectedAnnotationID = a.id
+        selectedImageID = nil
+        if a.kind == .text { focusAnnotationText = true }
+        announceAdded(a)
+    }
+
+    func announceAdded(_ a: Annotation) {
+        guard let step = currentStep else { return }
+        let label = a.kind == .counter ? "Counter \(step.counterLabel(for: a.id) ?? "")" : a.kind.displayName
+        announce("Added \(label)")
+    }
+
+    func updateAnnotation(_ id: UUID, _ body: (inout Annotation) -> Void) {
+        updateStep { s in
+            if let i = s.canvas.annotations.firstIndex(where: { $0.id == id }) { body(&s.canvas.annotations[i]) }
+        }
+    }
+
+    func deleteSelection() {
+        if let id = selectedAnnotationID {
+            let wasCounter = selectedAnnotation?.kind == .counter
+            updateStep { $0.canvas.annotations.removeAll { $0.id == id } }
+            selectedAnnotationID = nil
+            announce(wasCounter ? "Counter deleted. Counters renumbered" : "Annotation deleted")
+        } else if selectedImageID != nil {
+            removeSelectedImage()
+        }
+    }
+
+    func nudge(dx: CGFloat, dy: CGFloat, resize: Bool = false) {
+        guard let id = selectedAnnotationID else {
+            if let img = selectedImageID {
+                updateStep { s in
+                    if let i = s.canvas.images.firstIndex(where: { $0.id == img }) {
+                        s.canvas.images[i].frame = s.canvas.images[i].frame.offsetBy(dx: dx, dy: dy)
+                    }
+                }
+            }
+            return
+        }
+        updateAnnotation(id) { a in
+            if resize {
+                switch a.kind {
+                case .counter: a.style.size = max(8, a.style.size + (dx + dy) / 2)
+                case .text: a.style.fontSize = max(8, a.style.fontSize + (dx + dy) / 2)
+                default:
+                    a.end.x += a.end.x >= a.start.x ? dx : -dx
+                    a.end.y += a.end.y >= a.start.y ? dy : -dy
+                }
+            } else {
+                a.offset(by: CGSize(width: dx, height: dy))
+            }
+        }
+    }
+
+    func cycleSelection(backwards: Bool) {
+        guard let anns = currentStep?.canvas.annotations, !anns.isEmpty else { return }
+        let i = anns.firstIndex { $0.id == selectedAnnotationID }
+        let next: Int
+        if let i { next = (i + (backwards ? -1 : 1) + anns.count) % anns.count } else { next = backwards ? anns.count - 1 : 0 }
+        selectedAnnotationID = anns[next].id
+        selectedImageID = nil
+        if let step = currentStep {
+            announce(AnnotationDescriber.describe(anns[next], step: step,
+                                                   texts: OCRStore.shared.canvasTexts(step.canvas, images: doc.images)))
+        }
+    }
+
+    /// Moves a counter one place earlier or later in the numbering.
+    func moveCounter(_ delta: Int) {
+        guard let id = selectedAnnotationID, let step = currentStep else { return }
+        let anns = step.canvas.annotations
+        let counterPositions = anns.indices.filter { anns[$0].kind == .counter }
+        guard let ci = counterPositions.firstIndex(where: { anns[$0].id == id }) else { return }
+        let cj = ci + delta
+        guard counterPositions.indices.contains(cj) else { NSSound.beep(); return }
+        updateStep { $0.canvas.annotations.swapAt(counterPositions[ci], counterPositions[cj]) }
+        if let label = currentStep?.counterLabel(for: id) { announce("Now counter \(label)") }
+    }
+
+    /// Adds numbered list items to the step text so each counter has a matching instruction.
+    func addListItemsForCounters() {
+        guard let step = currentStep else { return }
+        let counters = step.canvas.annotations.filter { $0.kind == .counter }.count
+        let existing = step.orderedListItems.count
+        guard counters > existing else { announce("Every counter already has a list item"); return }
+        var text = step.text
+        if !text.isEmpty, !text.hasSuffix("\n") { text += "\n" }
+        if existing == 0, !text.isEmpty { text += "\n" }
+        for n in (existing + 1)...counters { text += "\(n). \n" }
+        updateStep { $0.text = text }
+        announce("Added \(counters - existing) list items")
+    }
+
+    /// Places an annotation of the current tool's kind against recognized text.
+    func place(_ kind: AnnotationKind, at r: CGRect) {
+        guard let step = currentStep else { return }
+        var a = Annotation(kind: kind, start: .zero, end: .zero, style: PresetStore.shared.style(for: kind))
+        let size = step.canvas.size
+        switch kind {
+        case .rectangle, .ellipse, .highlight, .blur:
+            let box = r.insetBy(dx: kind == .highlight ? -2 : -6, dy: kind == .highlight ? -1 : -5)
+            a.start = box.origin; a.end = CGPoint(x: box.maxX, y: box.maxY)
+        case .counter:
+            let rad = a.style.size
+            let left = r.minX - rad - 6
+            a.start = CGPoint(x: left > rad ? left : min(size.width - rad, r.maxX + rad + 6), y: r.midY)
+        case .arrow:
+            a.end = CGPoint(x: r.minX - 4, y: r.midY)
+            a.start = CGPoint(x: max(4, a.end.x - 90), y: min(size.height - 4, a.end.y + 70))
+            if a.end.x < 40 {
+                a.end = CGPoint(x: r.midX, y: r.maxY + 4)
+                a.start = CGPoint(x: a.end.x + 60, y: min(size.height - 4, a.end.y + 80))
+            }
+        case .text:
+            a.text = "Text"
+            a.start = CGPoint(x: r.minX, y: min(size.height - 40, r.maxY + 10))
+        }
+        addAnnotation(a)
+    }
+
+    func applyStyleToAll(_ style: AnnotationStyle, kind: AnnotationKind, wholeDocument: Bool) {
+        let indices = wholeDocument ? Array(doc.guide.steps.indices) : (stepIndex.map { [$0] } ?? [])
+        for i in indices {
+            for j in doc.guide.steps[i].canvas.annotations.indices where doc.guide.steps[i].canvas.annotations[j].kind == kind {
+                document.wrappedValue.guide.steps[i].canvas.annotations[j].style = style
+            }
+        }
+        announce("Style applied")
+    }
+
+    // MARK: Alt text
+
+    func draftAltText() {
+        guard let step = currentStep else { return }
+        let texts = OCRStore.shared.canvasTexts(step.canvas, images: doc.images)
+        var s = "Screenshot"
+        if !step.title.isEmpty { s += " for “\(step.title)”" }
+        let words = texts.map(\.text).prefix(12)
+        if !words.isEmpty { s += " showing " + words.joined(separator: ", ") }
+        let counters = step.canvas.annotations.filter { $0.kind == .counter }.count
+        if counters > 0 { s += ". \(counters) numbered markers." }
+        updateStep { $0.altText = s }
+        announce("Alt text drafted. Review and edit it.")
+    }
+
+    // MARK: Step image output
+
+    func copyStepImage() {
+        guard let step = currentStep, let png = CanvasRenderer(step: step, images: doc.images).pngData() else { NSSound.beep(); return }
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setData(png, forType: .png)
+        announce("Step image copied")
+    }
+
+    func saveStepImage() {
+        guard let step = currentStep, let png = CanvasRenderer(step: step, images: doc.images).pngData() else { NSSound.beep(); return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.nameFieldStringValue = (step.title.isEmpty ? "Step" : step.title) + ".png"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try png.write(to: url)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } catch { NSAlert(error: error).runModal() }
+    }
+
+    // MARK: Misc
+
+    func announce(_ s: String) {
+        AccessibilityNotification.Announcement(s).post()
+    }
+}
+
+// MARK: - Focused value so menu commands reach the front window
+
+struct EditorKey: FocusedValueKey { typealias Value = EditorState }
+extension FocusedValues {
+    var editor: EditorState? {
+        get { self[EditorKey.self] }
+        set { self[EditorKey.self] = newValue }
+    }
+}

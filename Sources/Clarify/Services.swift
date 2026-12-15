@@ -1,0 +1,304 @@
+import AppKit
+import Carbon.HIToolbox
+import SwiftUI
+import Vision
+
+// MARK: - Text recognition (for "place at text", descriptions and alt-text drafts)
+
+struct RecognizedText: Hashable, Identifiable {
+    var id: String { "\(string)-\(rect.minX)-\(rect.minY)" }
+    let string: String
+    /// Normalized to the image, origin top-left.
+    let rect: CGRect
+}
+
+@MainActor @Observable
+final class OCRStore {
+    static let shared = OCRStore()
+    private(set) var results: [String: [RecognizedText]] = [:]
+    private var pending: Set<String> = []
+
+    func texts(for imageID: String, data: Data?) -> [RecognizedText] {
+        if let r = results[imageID] { return r }
+        guard let data, !pending.contains(imageID) else { return [] }
+        pending.insert(imageID)
+        Task.detached(priority: .utility) {
+            let found = Self.recognize(data)
+            await MainActor.run {
+                self.results[imageID] = found
+                self.pending.remove(imageID)
+            }
+        }
+        return []
+    }
+
+    nonisolated static func recognize(_ data: Data) -> [RecognizedText] {
+        guard let cg = ImageStore.decode(data) else { return [] }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        try? VNImageRequestHandler(cgImage: cg).perform([request])
+        return (request.results ?? []).compactMap { obs in
+            guard let s = obs.topCandidates(1).first?.string else { return nil }
+            let b = obs.boundingBox
+            return RecognizedText(string: s, rect: CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height))
+        }
+    }
+
+    /// Recognized text across a canvas, in canvas coordinates.
+    func canvasTexts(_ canvas: StepCanvas, images: [String: Data]) -> [(text: String, rect: CGRect)] {
+        canvas.images.flatMap { img in
+            texts(for: img.imageID, data: images[img.imageID]).map { t in
+                (t.string, CGRect(x: img.frame.minX + t.rect.minX * img.frame.width,
+                                  y: img.frame.minY + t.rect.minY * img.frame.height,
+                                  width: t.rect.width * img.frame.width,
+                                  height: t.rect.height * img.frame.height))
+            }
+        }
+    }
+}
+
+// MARK: - Describing annotations in words (VoiceOver labels)
+
+enum AnnotationDescriber {
+    static func region(_ p: CGPoint, in size: CGSize) -> String {
+        guard size.width > 0, size.height > 0 else { return "" }
+        let v = p.y < size.height / 3 ? "top" : p.y > size.height * 2 / 3 ? "bottom" : "middle"
+        let h = p.x < size.width / 3 ? "left" : p.x > size.width * 2 / 3 ? "right" : "center"
+        if v == "middle" && h == "center" { return "in the center" }
+        return v == "middle" ? "at the \(h)" : "at the \(v) \(h)"
+    }
+
+    static func nearestText(to p: CGPoint, texts: [(text: String, rect: CGRect)], within: CGFloat = 90) -> String? {
+        texts.map { t -> (String, CGFloat) in
+            let dx = max(t.rect.minX - p.x, 0, p.x - t.rect.maxX)
+            let dy = max(t.rect.minY - p.y, 0, p.y - t.rect.maxY)
+            return (t.text, hypot(dx, dy * 1.5))
+        }
+            .filter { $0.1 < within }
+            .min { $0.1 < $1.1 }?.0
+    }
+
+    static func containedText(in r: CGRect, texts: [(text: String, rect: CGRect)]) -> String? {
+        let inside = texts.filter { r.insetBy(dx: -4, dy: -4).contains(CGPoint(x: $0.rect.midX, y: $0.rect.midY)) }.map(\.text)
+        guard !inside.isEmpty else { return nil }
+        return inside.prefix(3).joined(separator: ", ") + (inside.count > 3 ? "…" : "")
+    }
+
+    static func describe(_ a: Annotation, step: Step, texts: [(text: String, rect: CGRect)]) -> String {
+        let size = step.canvas.size
+        let b = CanvasGeometry.bounds(of: a)
+        let center = CGPoint(x: b.midX, y: b.midY)
+        func place(_ p: CGPoint) -> String {
+            if let t = nearestText(to: p, texts: texts) { return "near “\(t)”" }
+            return region(p, in: size)
+        }
+        switch a.kind {
+        case .counter:
+            var s = "Counter \(step.counterLabel(for: a.id) ?? "")"
+            s += ", " + place(a.start)
+            if let item = step.listItem(forCounter: a.id) { s += ". List item: \(item)" }
+            return s
+        case .arrow:
+            return "\(a.style.stroke.name.capitalized) arrow pointing to \(place(a.end).replacingOccurrences(of: "near ", with: ""))"
+        case .text:
+            return "Text callout “\(a.text)”, \(region(center, in: size))"
+        case .rectangle, .ellipse, .highlight, .blur:
+            let name = a.kind == .blur ? "Blur" : "\(a.style.stroke.name.capitalized) \(a.kind.displayName.lowercased())"
+            if let inside = containedText(in: a.rect, texts: texts) {
+                return "\(name) \(a.kind == .highlight ? "over" : a.kind == .blur ? "hiding" : "around") “\(inside)”"
+            }
+            return "\(name), \(region(center, in: size))"
+        }
+    }
+}
+
+// MARK: - Style presets
+
+struct StylePreset: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var kind: AnnotationKind
+    var style: AnnotationStyle
+}
+
+@MainActor @Observable
+final class PresetStore {
+    static let shared = PresetStore()
+    private(set) var presets: [StylePreset] = []
+    private(set) var defaults: [AnnotationKind: AnnotationStyle] = [:]
+
+    init() {
+        let d = UserDefaults.standard
+        if let data = d.data(forKey: "presets"), let p = try? JSONDecoder().decode([StylePreset].self, from: data) { presets = p }
+        if let data = d.data(forKey: "styleDefaults"), let p = try? JSONDecoder().decode([AnnotationKind: AnnotationStyle].self, from: data) { defaults = p }
+    }
+
+    private func save() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(presets), forKey: "presets")
+        UserDefaults.standard.set(try? JSONEncoder().encode(defaults), forKey: "styleDefaults")
+    }
+
+    func style(for kind: AnnotationKind) -> AnnotationStyle { defaults[kind] ?? .builtInDefault(for: kind) }
+    func setDefault(_ style: AnnotationStyle, for kind: AnnotationKind) { defaults[kind] = style; save() }
+    func resetDefault(for kind: AnnotationKind) { defaults[kind] = nil; save() }
+    func presets(for kind: AnnotationKind) -> [StylePreset] { presets.filter { $0.kind == kind } }
+    func add(_ name: String, kind: AnnotationKind, style: AnnotationStyle) {
+        presets.removeAll { $0.kind == kind && $0.name == name }
+        presets.append(StylePreset(name: name, kind: kind, style: style)); save()
+    }
+    func remove(_ p: StylePreset) { presets.removeAll { $0.id == p.id }; save() }
+}
+
+// MARK: - Screen capture
+
+struct CapturedImage {
+    var data: Data
+    var title: String?
+}
+
+enum CaptureMode { case interactive, fullScreen }
+
+@MainActor
+enum CaptureService {
+    static var hideDuringCapture: Bool { UserDefaults.standard.object(forKey: "hideDuringCapture") as? Bool ?? true }
+    static var includeCursor: Bool { UserDefaults.standard.bool(forKey: "includeCursor") }
+
+    static func capture(mode: CaptureMode, delay: Int) async -> CapturedImage? {
+        let wasActive = NSApp.isActive
+        if wasActive && hideDuringCapture {
+            NSApp.hide(nil)
+            try? await Task.sleep(for: .milliseconds(350))
+        }
+        defer {
+            if wasActive {
+                NSApp.unhide(nil)
+                NSApp.activate()
+            }
+        }
+        if delay > 0 { await Countdown.run(seconds: delay) }
+
+        let title = frontWindowTitle()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("capture-\(UUID().uuidString).png")
+        // With a delay, the screen is captured as is (so open menus stay open); crop it afterwards.
+        var args = ["-x"]
+        switch mode {
+        case .interactive where delay == 0: args += ["-i", "-W", "-o"]
+        default: args += ["-m"]
+        }
+        if includeCursor && !(mode == .interactive && delay == 0) { args.append("-C") }
+        args.append(url.path)
+        await run("/usr/sbin/screencapture", args)
+        defer { try? FileManager.default.removeItem(at: url) }
+        guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
+        return CapturedImage(data: data, title: title)
+    }
+
+    private static func run(_ path: String, _ args: [String]) async {
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: path)
+            p.arguments = args
+            p.terminationHandler = { _ in c.resume() }
+            do { try p.run() } catch { c.resume() }
+        }
+    }
+
+    /// The title of the frontmost app's front window, used as the default step title.
+    static func frontWindowTitle() -> String? {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              app.bundleIdentifier != Bundle.main.bundleIdentifier else { return nil }
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let name = info.first {
+            ($0[kCGWindowOwnerPID as String] as? pid_t) == app.processIdentifier && ($0[kCGWindowLayer as String] as? Int) == 0
+        }?[kCGWindowName as String] as? String
+        if let name, !name.isEmpty { return name }
+        return app.localizedName
+    }
+}
+
+/// A large on-screen countdown before a delayed capture, also announced to VoiceOver.
+@MainActor
+enum Countdown {
+    static func run(seconds: Int) async {
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 140, height: 140),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .statusBar
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.ignoresMouseEvents = true
+        let model = CountdownModel(value: seconds)
+        panel.contentView = NSHostingView(rootView: CountdownView(model: model))
+        if let screen = NSScreen.main {
+            let f = screen.visibleFrame
+            panel.setFrameOrigin(NSPoint(x: f.maxX - 170, y: f.maxY - 170))
+        }
+        panel.orderFrontRegardless()
+        for n in stride(from: seconds, to: 0, by: -1) {
+            model.value = n
+            AccessibilityNotification.Announcement("\(n)").post()
+            try? await Task.sleep(for: .seconds(1))
+        }
+        panel.orderOut(nil)
+        try? await Task.sleep(for: .milliseconds(150))
+    }
+}
+
+@Observable final class CountdownModel { var value: Int; init(value: Int) { self.value = value } }
+
+struct CountdownView: View {
+    var model: CountdownModel
+    var body: some View {
+        Text("\(model.value)")
+            .font(.system(size: 72, weight: .bold, design: .rounded)).monospacedDigit()
+            .foregroundStyle(.white)
+            .frame(width: 130, height: 130)
+            .background(.black.opacity(0.75), in: Circle())
+    }
+}
+
+// MARK: - Global hotkey (⌘⇧8 by default, as in Clarify)
+
+final class HotKeyCenter {
+    static let shared = HotKeyCenter()
+    private var ref: EventHotKeyRef?
+    private var handlerInstalled = false
+    var onPress: (() -> Void)?
+
+    func register() {
+        unregister()
+        guard UserDefaults.standard.object(forKey: "globalHotKeyEnabled") as? Bool ?? true else { return }
+        if !handlerInstalled {
+            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+                DispatchQueue.main.async { HotKeyCenter.shared.onPress?() }
+                return noErr
+            }, 1, &spec, nil, nil)
+            handlerInstalled = true
+        }
+        let id = EventHotKeyID(signature: OSType(0x434C_5246), id: 1)
+        RegisterEventHotKey(UInt32(kVK_ANSI_8), UInt32(cmdKey | shiftKey), id, GetApplicationEventTarget(), 0, &ref)
+    }
+
+    func unregister() {
+        if let ref { UnregisterEventHotKey(ref) }
+        ref = nil
+    }
+}
+
+/// Routes a global-hotkey capture to the document window used most recently.
+@MainActor
+final class CaptureRouter {
+    static let shared = CaptureRouter()
+    weak var activeEditor: EditorState?
+    var isCapturing = false
+
+    func hotKeyPressed() {
+        guard !isCapturing else { return }
+        guard let editor = activeEditor else {
+            NSSound.beep()
+            return
+        }
+        editor.capture(.interactive, intent: .newStep, useDelay: false)
+    }
+}
