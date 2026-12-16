@@ -11,6 +11,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/StepGuide"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/StepGuide.icns "$APP/Contents/Resources/StepGuide.icns"
 # Sign with a certificate that stays the same between builds, so macOS keeps the app's
 # Screen Recording permission. Ad hoc signing (the fallback) changes with every build.
 IDENTITY="${STEPGUIDE_SIGN_IDENTITY:-StepGuide Local Signing}"
