@@ -29,13 +29,13 @@ struct ExportPreviewView: View {
     let format: ExportFormat
     let editor: EditorState
     @AppStorage("pdfKeepStepsTogether") private var keepTogether = true
+    @AppStorage("pdfLandscape") private var landscape = false
+    @AppStorage("exportMaxImageWidth") private var maxImageWidth = 0.0
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                if format == .pdf {
-                    Toggle("Keep each step's image on the same page as its text", isOn: $keepTogether)
-                }
+                ExportSettingsControls(format: format)
                 Spacer()
                 Button("Save…") { Exporter.run(format, editor: editor) }
                     .keyboardShortcut("s", modifiers: .command)
@@ -45,10 +45,11 @@ struct ExportPreviewView: View {
             Divider()
             switch format {
             case .pdf:
-                PDFPreview(data: Exporter.pdf(editor.doc, keepStepsTogether: keepTogether))
+                PDFPreview(data: Exporter.pdf(editor.doc, options: .init(keepStepsTogether: keepTogether, landscape: landscape,
+                                                                          maxImageWidth: CGFloat(maxImageWidth))))
                     .accessibilityLabel("PDF preview")
             default:
-                HTMLPreview(html: Exporter.html(editor.doc))
+                HTMLPreview(html: { _ = maxImageWidth; return Exporter.html(editor.doc) }())
                     .accessibilityLabel("HTML preview")
             }
         }
@@ -76,4 +77,28 @@ private struct HTMLPreview: NSViewRepresentable {
     let html: String
     func makeNSView(context: Context) -> WKWebView { WKWebView() }
     func updateNSView(_ v: WKWebView, context: Context) { v.loadHTMLString(html, baseURL: nil) }
+}
+
+/// Export settings shared by Settings and the preview window, so changes show right away.
+struct ExportSettingsControls: View {
+    var format: ExportFormat? = nil
+    @AppStorage("pdfKeepStepsTogether") private var keepTogether = true
+    @AppStorage("pdfLandscape") private var landscape = false
+    @AppStorage("exportMaxImageWidth") private var maxImageWidth = 0.0
+
+    var body: some View {
+        if format == nil || format == .pdf {
+            Picker("PDF page", selection: $landscape) {
+                Text("Portrait").tag(false)
+                Text("Landscape").tag(true)
+            }
+            .fixedSize()
+            Toggle("Keep each step's image on the same page as its text", isOn: $keepTogether)
+        }
+        Picker("Largest image width", selection: $maxImageWidth) {
+            ForEach(Exporter.maxImageWidthChoices, id: \.points) { Text($0.label).tag($0.points) }
+        }
+        .fixedSize()
+        .help("Images wider than this are scaled down in PDF and HTML exports. Smaller images are never enlarged.")
+    }
 }

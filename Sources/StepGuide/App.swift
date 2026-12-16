@@ -139,7 +139,6 @@ struct SettingsView: View {
     @AppStorage("includeCursor") private var cursor = false
     @AppStorage("editorFontSize") private var fontSize = 14.0
     @AppStorage("autoAltText") private var autoAltText = true
-    @AppStorage("pdfKeepStepsTogether") private var keepTogether = true
 
     var body: some View {
         Form {
@@ -153,7 +152,7 @@ struct SettingsView: View {
                 Toggle("Draft alt text for new screenshots", isOn: $autoAltText)
             }
             Section("Export") {
-                Toggle("In PDFs, keep each step's image on the same page as its text", isOn: $keepTogether)
+                ExportSettingsControls()
             }
             Section("Editor") {
                 Picker("Text size", selection: $fontSize) {

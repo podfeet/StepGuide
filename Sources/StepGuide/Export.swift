@@ -103,7 +103,11 @@ enum Exporter {
             var figure = ""
             if let png = pngs[step.id] {
                 let size = step.canvas.size
-                figure = "<figure><img src=\"data:image/png;base64,\(png.base64EncodedString())\" width=\"\(Int(size.width))\" height=\"\(Int(size.height))\" alt=\"\(MarkdownParser.escapeHTML(step.altText))\"></figure>\n"
+                // Same size limit as PDFs: points and CSS pixels match.
+                let limit = UserDefaults.standard.double(forKey: "exportMaxImageWidth")
+                let w = limit > 0 ? min(size.width, limit) : size.width
+                let h = size.height * w / max(size.width, 1)
+                figure = "<figure><img src=\"data:image/png;base64,\(png.base64EncodedString())\" width=\"\(Int(w))\" height=\"\(Int(h))\" alt=\"\(MarkdownParser.escapeHTML(step.altText))\"></figure>\n"
             }
             section += step.mediaPosition == .textAbove ? text + figure : figure + text
             body += section + "</section>\n"
@@ -142,13 +146,32 @@ enum Exporter {
 
     // MARK: PDF (US Letter, drawn directly with Core Graphics)
 
-    /// Settings ▸ Export: start a step on a new page rather than split its text from its image.
-    nonisolated static var keepStepsTogether: Bool { UserDefaults.standard.object(forKey: "pdfKeepStepsTogether") as? Bool ?? true }
+    /// Settings ▸ Export.
+    struct PDFOptions {
+        /// Start a step on a new page rather than split its text from its image.
+        var keepStepsTogether = true
+        var landscape = false
+        /// Largest width an image is shown at, in points (72 per inch); 0 for the page width.
+        var maxImageWidth: CGFloat = 0
 
-    static func pdf(_ doc: GuideDocument, keepStepsTogether: Bool = Exporter.keepStepsTogether) -> Data {
+        nonisolated static var current: PDFOptions {
+            let d = UserDefaults.standard
+            return PDFOptions(keepStepsTogether: d.object(forKey: "pdfKeepStepsTogether") as? Bool ?? true,
+                              landscape: d.bool(forKey: "pdfLandscape"),
+                              maxImageWidth: CGFloat(d.double(forKey: "exportMaxImageWidth")))
+        }
+    }
+
+    /// Choices for the largest image width, in points (72 per inch). 0 means as wide as fits.
+    static let maxImageWidthChoices: [(label: String, points: Double)] = [
+        ("As wide as the page", 0), ("7 inches", 504), ("6 inches", 432), ("5 inches", 360), ("4 inches", 288), ("3 inches", 216),
+    ]
+
+    static func pdf(_ doc: GuideDocument, options: PDFOptions = .current) -> Data {
         let guide = doc.guide
         let numbers = guide.numberLabels()
-        let page = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let keepStepsTogether = options.keepStepsTogether
+        let page = options.landscape ? CGRect(x: 0, y: 0, width: 792, height: 612) : CGRect(x: 0, y: 0, width: 612, height: 792)
         let margin: CGFloat = 54
         let contentWidth = page.width - margin * 2
         let footerSpace: CGFloat = 36
@@ -278,7 +301,7 @@ enum Exporter {
 
             func drawImage() {
                 guard !step.canvas.images.isEmpty else { return }
-                let maxW = contentWidth - indent
+                let maxW = options.maxImageWidth > 0 ? min(contentWidth - indent, options.maxImageWidth) : contentWidth - indent
                 var size = step.canvas.size
                 let s = min(1, maxW / size.width, imageMaxHeight / size.height)
                 size = CGSize(width: size.width * s, height: size.height * s)
