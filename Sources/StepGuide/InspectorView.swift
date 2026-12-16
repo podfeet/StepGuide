@@ -204,15 +204,43 @@ struct ImageInspector: View {
         }
     }
 
+    /// Scales the image's displayed size, and the annotations on it, about its top-left corner.
+    private func resize(by k: CGFloat) {
+        let id = image.id
+        editor.updateStep { s in
+            guard let i = s.canvas.images.firstIndex(where: { $0.id == id }) else { return }
+            let riders = s.canvas.annotationIDs(on: id)
+            let o = s.canvas.images[i].frame.origin
+            func scaled(_ p: CGPoint) -> CGPoint { CGPoint(x: o.x + (p.x - o.x) * k, y: o.y + (p.y - o.y) * k) }
+            s.canvas.images[i].frame.size = CGSize(width: s.canvas.images[i].frame.width * k, height: s.canvas.images[i].frame.height * k)
+            for j in s.canvas.annotations.indices where riders.contains(s.canvas.annotations[j].id) {
+                s.canvas.annotations[j].start = scaled(s.canvas.annotations[j].start)
+                s.canvas.annotations[j].end = scaled(s.canvas.annotations[j].end)
+            }
+            s.canvas.fitContent()
+        }
+    }
+
     var body: some View {
         Section("Image") {
             Toggle("Border", isOn: Binding(get: { image.border }, set: { v in update { $0.border = v } }))
             Toggle("Drop shadow", isOn: Binding(get: { image.shadow }, set: { v in update { $0.shadow = v } }))
-            LabeledContent("Size", value: "\(Int(image.frame.width)) × \(Int(image.frame.height))")
+            let actual = ImageStore.pointSize(of: editor.doc.images[image.imageID] ?? Data())
+            let percent = actual.map { Int((image.frame.width / max($0.width, 1) * 100).rounded()) }
+            LabeledContent("Shown at", value: percent.map { "\($0)% (\(Int(image.frame.width)) × \(Int(image.frame.height)) points)" }
+                           ?? "\(Int(image.frame.width)) × \(Int(image.frame.height)) points")
             HStack {
-                Button("Smaller") { update { $0.frame.size = CGSize(width: $0.frame.width * 0.8, height: $0.frame.height * 0.8) } }
-                Button("Larger") { update { $0.frame.size = CGSize(width: $0.frame.width * 1.25, height: $0.frame.height * 1.25) } }
+                Button("Smaller") { resize(by: 0.8) }
+                    .help("Show this image 20% smaller")
+                Button("Larger") { resize(by: 1.25) }
+                    .help("Show this image 25% larger")
+                if let actual, percent != 100 {
+                    Button("Actual Size") { resize(by: actual.width / max(image.frame.width, 1)) }
+                        .help("Show the screenshot at the size it was captured")
+                }
             }
+            Text("Changes how big this image appears on the canvas and in exports, for example to fit two side by side. Annotations on it keep their places on the picture. The screenshot itself keeps its full resolution.")
+                .font(.caption).foregroundStyle(.secondary)
         }
         if (editor.currentStep?.canvas.images.count ?? 0) > 1 {
             Section("Arrange") {

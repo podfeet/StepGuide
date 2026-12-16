@@ -113,12 +113,13 @@ struct DocumentView: View {
 struct ExportMenuItems: View {
     let editor: EditorState
     var body: some View {
+        Button("Preview PDF…") { ExportPreview.show(.pdf, editor: editor) }
+            .help("See the PDF, change its page settings, then save it")
+        Button("Preview HTML…") { ExportPreview.show(.html, editor: editor) }
+        Divider()
         Button("Export as PDF…") { Exporter.run(.pdf, editor: editor) }
         Button("Export as HTML…") { Exporter.run(.html, editor: editor) }
         Button("Export as Markdown…") { Exporter.run(.markdown, editor: editor) }
-        Divider()
-        Button("Preview PDF") { ExportPreview.show(.pdf, editor: editor) }
-        Button("Preview HTML") { ExportPreview.show(.html, editor: editor) }
         Divider()
         Button("Copy Step Image") { editor.copyStepImage() }.disabled(editor.currentStep == nil)
         Button("Save Step Image…") { editor.saveStepImage() }.disabled(editor.currentStep == nil)
