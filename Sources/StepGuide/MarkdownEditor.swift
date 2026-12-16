@@ -8,6 +8,9 @@ struct MarkdownEditor: NSViewRepresentable {
     var fontSize: CGFloat
     var accessibilityLabel: String
     var placeholder: String = "Write instructions in Markdown…"
+    /// False for plain text (alt text): no Markdown styling and no Markdown menu commands.
+    var markdown = true
+    var accessibilityHelp = "Markdown text. Use the Markdown menu for bold, italic, code, links and lists."
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -25,7 +28,8 @@ struct MarkdownEditor: NSViewRepresentable {
         tv.isVerticallyResizable = false
         tv.placeholder = placeholder
         tv.setAccessibilityLabel(accessibilityLabel)
-        tv.setAccessibilityHelp("Markdown text. Use the Markdown menu for bold, italic, code, links and lists.")
+        tv.setAccessibilityHelp(accessibilityHelp)
+        tv.markdown = markdown
         tv.baseFontSize = fontSize
         tv.string = text
         tv.restyle()
@@ -71,6 +75,13 @@ struct MarkdownEditor: NSViewRepresentable {
 
 final class MarkdownTextView: NSTextView {
     var baseFontSize: CGFloat = 14
+    var markdown = true
+
+    /// Plain-text editors don't answer the Markdown menu, so its items are disabled there.
+    override func responds(to aSelector: Selector!) -> Bool {
+        if !markdown, let s = aSelector, NSStringFromSelector(s).hasPrefix("md") { return false }
+        return super.responds(to: aSelector)
+    }
     var placeholder = ""
 
     override func draw(_ dirtyRect: NSRect) {
@@ -92,6 +103,11 @@ final class MarkdownTextView: NSTextView {
         let base = NSFont.systemFont(ofSize: baseFontSize)
         storage.beginEditing()
         storage.setAttributes([.font: base, .foregroundColor: NSColor.textColor], range: full)
+        guard markdown else {
+            storage.endEditing()
+            typingAttributes = [.font: base, .foregroundColor: NSColor.textColor]
+            return
+        }
         func apply(_ pattern: String, _ attrs: [NSAttributedString.Key: Any], group: Int = 0, options: NSRegularExpression.Options = [.anchorsMatchLines]) {
             guard let re = try? NSRegularExpression(pattern: pattern, options: options) else { return }
             for m in re.matches(in: storage.string, range: full) { storage.addAttributes(attrs, range: m.range(at: group)) }

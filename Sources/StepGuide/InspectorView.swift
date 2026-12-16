@@ -278,14 +278,6 @@ struct StepInspector: View {
             Toggle("Leave out of numbering", isOn: b(\.excludeFromNumbering))
         }
         if !step.canvas.images.isEmpty {
-            Section("Alt Text") {
-                // Alt text has one home: the field under the image, which stays put whatever is
-                // selected. Point there rather than showing a second copy that comes and goes.
-                Label(step.isMissingAltText ? "Missing. Add it in the Alt Text field under the image."
-                                            : "Edit it in the Alt Text field under the image.",
-                      systemImage: step.isMissingAltText ? "exclamationmark.circle" : "text.below.photo")
-                    .foregroundStyle(step.isMissingAltText ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-            }
             Section("Counters") {
                 Stepper("Start at \(step.counterStyle.label(step.counterStart))", value: b(\.counterStart), in: 1...999)
                 Picker("Style", selection: b(\.counterStyle)) {

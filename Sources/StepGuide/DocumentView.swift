@@ -443,11 +443,14 @@ struct AltTextField: View {
                     .font(.callout)
                     .help("Write a description from the title and the text found in the screenshot")
             }
-            TextField("Describe the image for people who can't see it", text: $step.altText, axis: .vertical)
-                .lineLimit(1...5)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Alt text")
-                .accessibilityHint("Read aloud by screen readers in HTML and Markdown exports")
+            // Grows with its text, so a long description is shown in full.
+            MarkdownEditor(text: $step.altText, fontSize: 13, accessibilityLabel: "Alt text",
+                           placeholder: "Describe the image for people who can't see it",
+                           markdown: false,
+                           accessibilityHelp: "Read aloud by screen readers in HTML and Markdown exports")
+                .frame(minHeight: 44)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor)))
             if step.isMissingAltText {
                 Text("Missing. Screen readers read alt text aloud in HTML and Markdown exports.")
                     .font(.caption).foregroundStyle(.orange)
