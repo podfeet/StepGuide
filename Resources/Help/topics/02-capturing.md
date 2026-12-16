@@ -1,0 +1,38 @@
+# Capturing Screenshots
+Section: Getting Started
+Summary: Press ⌘⇧4 in any app to capture part of the screen or a window as a new step. You can also capture the full screen, use a delay, paste, or open a picture file.
+
+![A new guide, ready for its first capture.](images/new-document.png)
+
+## Capture from any app
+
+Press **⌘⇧4** wherever you are, just like macOS's own screenshot shortcut:
+
+- **Drag** across the area you want, or
+- **Press Space**, then click a window to capture all of it. Press Space again to go back to dragging.
+- **Press Esc** to cancel.
+
+The screenshot becomes a new step after the one you're on, titled after the window you captured. StepGuide hides its own windows while you capture, then comes back to the front.
+
+> If ⌘⇧4 still takes a normal macOS screenshot, macOS is using that shortcut. Turn it off in **System Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ Screenshots**, or choose a different shortcut for StepGuide in [Settings](help:settings).
+
+## Other ways to add a step
+
+The **Capture** button at the left of the toolbar captures like ⌘⇧4. Click and hold it for more:
+
+- **Capture Area** and **Capture Window** start in that mode.
+- **Capture Full Screen** (⌘⇧9) takes the whole screen.
+- **New Step from Clipboard** (⌘⇧V) uses a picture you copied.
+- **New Step from File…** opens a picture.
+- **New Step Without Image** adds a step with text only.
+
+## Capture menus and other things that disappear
+
+Open menus close as soon as you press a shortcut. To capture one, choose a **delay** from the menu next to the Capture button (2 to 8 seconds), click Capture, then open the menu. StepGuide counts down aloud and takes the whole screen, so the menu stays in the picture. Crop it afterwards with the Crop tool (C).
+
+## Replace or add an image
+
+- **Replace Image** (the camera button with arrows) captures a new screenshot in place of the step's image. Annotations stay where they were.
+- **Add Image** under the screenshot adds another picture to the same step. See [Working With Images](help:images).
+
+The first capture needs Screen Recording permission. See [Screen Recording Permission](help:permission).

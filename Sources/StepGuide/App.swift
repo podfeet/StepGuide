@@ -30,11 +30,33 @@ struct StepGuideApp: App {
         .commands { AppCommands() }
 
         Settings { SettingsView() }
+
+        Window("StepGuide Help", id: "help") { HelpView() }
+            .windowStyle(.hiddenTitleBar)
+            .defaultSize(width: 820, height: 860)
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Development: StepGuide --help-screenshots <folder> makes the help's pictures.
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--help-check"), args.count > i + 1 {
+            let out = URL(fileURLWithPath: args[i + 1])
+            Task { @MainActor in
+                await HelpShots.checkHelp(output: out)
+                NSApp.terminate(nil)
+            }
+            return
+        }
+        if let i = args.firstIndex(of: "--help-screenshots"), args.count > i + 1 {
+            let out = URL(fileURLWithPath: args[i + 1])
+            Task { @MainActor in
+                await HelpShots.run(output: out)
+                NSApp.terminate(nil)
+            }
+            return
+        }
         HotKeyCenter.shared.onPress = { Task { @MainActor in CaptureRouter.shared.hotKeyPressed() } }
         HotKeyCenter.shared.register()
     }
@@ -42,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct AppCommands: Commands {
     @FocusedValue(\.editor) private var editor
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("hotKeyCharacter") private var hotKeyCharacter = "4"   // Redraws the menu when the shortcut changes.
     private var hotKey: HotKey { _ = hotKeyCharacter; return HotKey.current }
 
@@ -124,6 +147,11 @@ struct AppCommands: Commands {
             Divider()
             Button(editor?.showPreview == true ? "Edit Markdown" : "Preview Markdown") { editor?.showPreview.toggle() }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
+        }
+
+        CommandGroup(replacing: .help) {
+            Button("StepGuide Help") { openWindow(id: "help") }
+                .keyboardShortcut("?", modifiers: .command)
         }
 
         CommandGroup(after: .sidebar) {

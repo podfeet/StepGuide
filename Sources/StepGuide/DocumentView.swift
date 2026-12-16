@@ -3,7 +3,13 @@ import SwiftUI
 struct DocumentView: View {
     @Binding var document: GuideDocument
     let fileURL: URL?
-    @State private var editor = EditorState()
+    @State private var editor: EditorState
+
+    @MainActor init(document: Binding<GuideDocument>, fileURL: URL?, editor: EditorState? = nil) {
+        _document = document
+        self.fileURL = fileURL
+        _editor = State(initialValue: editor ?? EditorState())
+    }
     @State private var toolKeyMonitor: Any?
     @Environment(\.controlActiveState) private var activeState
 

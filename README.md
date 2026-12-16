@@ -79,6 +79,14 @@ The first capture there asks for Screen Recording permission.
   title and the text read reliably from them (a setting); the guide's inspector drafts it for
   every step missing it. HTML and Markdown export warn when it's missing.
 
+## Help
+
+**Help ▸ StepGuide Help** (⌘?) opens a searchable help window. Its topics are Markdown files in
+`Resources/Help/topics` (a `# Title`, then `Section:` and `Summary:` lines; files are listed in
+name order; link between topics with `help:topic-name`). Its pictures are in
+`Resources/Help/images` and are made from a real StepGuide window by
+`scripts/make-help-screenshots.sh`, which puts windows on screen for about half a minute.
+
 ## Developer check
 
 ```bash
