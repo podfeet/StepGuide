@@ -190,6 +190,16 @@ struct ImageInspector: View {
                 Button("Larger") { update { $0.frame.size = CGSize(width: $0.frame.width * 1.25, height: $0.frame.height * 1.25) } }
             }
         }
+        if (editor.currentStep?.canvas.images.count ?? 0) > 1 {
+            Section("Arrange") {
+                HStack {
+                    Button("Bring to Front") { editor.moveSelectedImage(toFront: true) }
+                    Button("Send to Back") { editor.moveSelectedImage(toFront: false) }
+                }
+                Text("Drag the image to move it; the canvas grows to fit. With the image selected, the Crop tool (C) crops just this image.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
         Section {
             Button("Replace with New Capture") { editor.capture(.interactive, intent: .replaceImage) }
             Button("Remove Image", role: .destructive) { editor.removeSelectedImage() }
@@ -235,6 +245,16 @@ struct StepInspector: View {
                     ForEach(CounterStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
                 }
                 Button("Add List Items for Counters") { editor.addListItemsForCounters() }
+            }
+            if step.canvas.images.count > 1 {
+                Section("Images") {
+                    HStack {
+                        Button("Side by Side") { editor.arrangeImages(.sideBySide) }
+                        Button("Stacked") { editor.arrangeImages(.stacked) }
+                    }
+                    Text("Or drag an image anywhere, even over another one.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Section("Canvas") {
                 ColorPicker("Background", selection: colorBinding({ b(\.canvas.background).wrappedValue }, { b(\.canvas.background).wrappedValue = $0 }))

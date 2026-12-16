@@ -197,7 +197,7 @@ final class EditorState {
             guard currentStep != nil else { addStep(image: shot); return }
             let bottom = currentStep!.canvas.images.map(\.frame.maxY).max().map { $0 + 20 } ?? 0
             guard let placed = storeImage(shot.data, at: CGPoint(x: 0, y: bottom)) else { return }
-            updateStep { $0.canvas.images.append(placed); $0.canvas.fitToContent() }
+            updateStep { $0.canvas.images.append(placed); $0.canvas.growToFit() }
             selectedImageID = placed.id
             announce("Image added")
             if let id = currentStep?.id { autoDraftAltText(stepID: id) }
@@ -256,9 +256,47 @@ final class EditorState {
         announce("Image removed")
     }
 
+    /// Crops one image, leaving the rest of the canvas as it is.
+    func cropImage(_ imageID: UUID, to rect: CGRect) {
+        guard let step = currentStep, let img = step.canvas.images.first(where: { $0.id == imageID }),
+              let cg = ImageStore.cgImage(id: img.imageID, data: doc.images[img.imageID]) else { return }
+        let overlap = img.frame.intersection(rect).integral
+        guard !overlap.isNull, overlap.width > 8, overlap.height > 8 else { NSSound.beep(); return }
+        let sx = CGFloat(cg.width) / img.frame.width, sy = CGFloat(cg.height) / img.frame.height
+        let px = CGRect(x: (overlap.minX - img.frame.minX) * sx, y: (overlap.minY - img.frame.minY) * sy,
+                        width: overlap.width * sx, height: overlap.height * sy).integral
+        guard let cropped = cg.cropping(to: px), let data = ImageStore.pngData(cropped, dpi: 72 * sx) else { return }
+        let id = UUID().uuidString
+        document.wrappedValue.images[id] = data
+        updateStep { s in
+            guard let i = s.canvas.images.firstIndex(where: { $0.id == imageID }) else { return }
+            s.canvas.images[i].imageID = id
+            s.canvas.images[i].frame = overlap
+        }
+        tool = .select
+        announce("Image cropped")
+    }
+
+    /// Image stacking order: the last image in the list is drawn on top.
+    func moveSelectedImage(toFront: Bool) {
+        guard let id = selectedImageID else { return }
+        updateStep { s in
+            guard let i = s.canvas.images.firstIndex(where: { $0.id == id }) else { return }
+            let img = s.canvas.images.remove(at: i)
+            if toFront { s.canvas.images.append(img) } else { s.canvas.images.insert(img, at: 0) }
+        }
+        announce(toFront ? "Brought to front" : "Sent to back")
+    }
+
+    func arrangeImages(_ how: StepCanvas.Arrangement) {
+        updateStep { $0.canvas.arrange(how) }
+        announce(how == .sideBySide ? "Images side by side" : "Images stacked")
+    }
+
     /// Crops the whole canvas (images and annotations) to a rectangle.
     func crop(to rect: CGRect) {
         guard let step = currentStep else { return }
+        if let sel = selectedImageID, step.canvas.images.count > 1 { cropImage(sel, to: rect); return }
         let r = rect.intersection(CGRect(origin: .zero, size: step.canvas.size)).integral
         guard r.width > 8, r.height > 8 else { return }
         var canvas = step.canvas

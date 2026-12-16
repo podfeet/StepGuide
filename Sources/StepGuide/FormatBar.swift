@@ -43,6 +43,14 @@ struct FormatBar: View {
                     .foregroundStyle(.secondary)
                     .fixedSize()
                 controls(for: t.kind)
+            } else if editor.tool == .crop {
+                Label(editor.selectedImageID != nil && (editor.currentStep?.canvas.images.count ?? 0) > 1
+                      ? "Drag across the selected image to crop just that image."
+                      : "Drag to crop the whole canvas. To crop one image, select it first.",
+                      systemImage: "crop")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             } else {
                 Text("Choose a tool or select an annotation to change its color, size and style.")
                     .font(.callout)

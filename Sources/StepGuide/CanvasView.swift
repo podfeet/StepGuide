@@ -18,7 +18,7 @@ struct CanvasView: View {
         case create(UUID)
         case move(UUID, Annotation)
         case resize(UUID, Int)
-        case moveImage(UUID, CGRect)
+        case moveImage(UUID, CGRect, [Annotation])
         case crop(CGRect)
         case none
     }
@@ -251,7 +251,8 @@ struct CanvasView: View {
             } else if let img = c.images.last(where: { $0.frame.contains(p) }) {
                 editor.selectedAnnotationID = nil
                 editor.selectedImageID = img.id
-                drag = .moveImage(img.id, img.frame)
+                let riders = c.annotationIDs(on: img.id)
+                drag = .moveImage(img.id, img.frame, c.annotations.filter { riders.contains($0.id) })
             } else {
                 editor.selectedAnnotationID = nil
                 editor.selectedImageID = nil
@@ -295,9 +296,15 @@ struct CanvasView: View {
             if let i = c.annotations.firstIndex(where: { $0.id == id }) {
                 CanvasGeometry.moveHandle(h, of: &c.annotations[i], to: current)
             }
-        case let .moveImage(id, frame):
+        case let .moveImage(id, frame, riders):
             if let i = c.images.firstIndex(where: { $0.id == id }) {
                 c.images[i].frame = frame.offsetBy(dx: d.width, dy: d.height)
+            }
+            // Annotations on the image move with it.
+            for original in riders {
+                if let j = c.annotations.firstIndex(where: { $0.id == original.id }) {
+                    var a = original; a.offset(by: d); c.annotations[j] = a
+                }
             }
         case .crop:
             drag = .crop(CGRect(x: min(start.x, current.x), y: min(start.y, current.y),
@@ -344,6 +351,8 @@ struct CanvasView: View {
         default:
             break
         }
+        // Dragging something past the edge makes the canvas bigger.
+        c.growToFit()
         if c != step.canvas { editor.updateStep { $0.canvas = c } }
     }
 }

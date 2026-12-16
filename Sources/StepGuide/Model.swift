@@ -181,6 +181,51 @@ struct StepCanvas: Codable, Hashable {
         size = CGSize(width: ceil(r.maxX + padding), height: ceil(r.maxY + padding))
     }
 
+    /// Moves everything right/down if anything sits above or left of the canvas, and makes
+    /// the canvas big enough to show it all. Never shrinks it.
+    mutating func growToFit() {
+        let r = contentBounds
+        guard !r.isNull else { return }
+        let d = CGSize(width: max(0, -r.minX), height: max(0, -r.minY))
+        if d.width > 0 || d.height > 0 {
+            for i in images.indices { images[i].frame = images[i].frame.offsetBy(dx: d.width, dy: d.height) }
+            for i in annotations.indices { annotations[i].offset(by: d) }
+        }
+        size = CGSize(width: ceil(max(size.width + d.width, r.maxX + d.width)),
+                      height: ceil(max(size.height + d.height, r.maxY + d.height)))
+    }
+
+    /// Annotations that sit on an image (their center is over it, and it's the topmost image
+    /// there), so they move with it.
+    func annotationIDs(on imageID: UUID) -> Set<UUID> {
+        Set(annotations.filter { a in
+            let b = CanvasGeometry.bounds(of: a)
+            let c = CGPoint(x: b.midX, y: b.midY)
+            return images.last(where: { $0.frame.contains(c) })?.id == imageID
+        }.map(\.id))
+    }
+
+    enum Arrangement { case sideBySide, stacked }
+
+    /// Lines the images up in a row or a column, 20 points apart, carrying their annotations.
+    mutating func arrange(_ how: Arrangement, gap: CGFloat = 20) {
+        var pos: CGFloat = 0
+        let riders = Dictionary(uniqueKeysWithValues: images.map { ($0.id, annotationIDs(on: $0.id)) })
+        for i in images.indices {
+            let f = images[i].frame
+            let target = how == .sideBySide ? CGPoint(x: pos, y: 0) : CGPoint(x: 0, y: pos)
+            let d = CGSize(width: target.x - f.minX, height: target.y - f.minY)
+            images[i].frame = f.offsetBy(dx: d.width, dy: d.height)
+            for j in annotations.indices where riders[images[i].id]?.contains(annotations[j].id) == true {
+                annotations[j].offset(by: d)
+            }
+            pos += (how == .sideBySide ? f.width : f.height) + gap
+        }
+        let r = contentBounds
+        size = CGSize(width: ceil(r.maxX), height: ceil(r.maxY))
+        growToFit()
+    }
+
     func counterIndex(of id: UUID) -> Int? {
         annotations.filter { $0.kind == .counter }.firstIndex { $0.id == id }
     }
