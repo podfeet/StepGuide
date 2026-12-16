@@ -142,7 +142,10 @@ enum Exporter {
 
     // MARK: PDF (US Letter, drawn directly with Core Graphics)
 
-    static func pdf(_ doc: GuideDocument) -> Data {
+    /// Settings ▸ Export: start a step on a new page rather than split its text from its image.
+    nonisolated static var keepStepsTogether: Bool { UserDefaults.standard.object(forKey: "pdfKeepStepsTogether") as? Bool ?? true }
+
+    static func pdf(_ doc: GuideDocument, keepStepsTogether: Bool = Exporter.keepStepsTogether) -> Data {
         let guide = doc.guide
         let numbers = guide.numberLabels()
         let page = CGRect(x: 0, y: 0, width: 612, height: 792)
@@ -159,6 +162,9 @@ enum Exporter {
         let titleText = guide.subject.isEmpty ? "Guide" : guide.subject
         var y: CGFloat = 0
         var pageNumber = 0
+        /// While measuring a step, layout advances y but draws nothing and never breaks pages.
+        var measuring = false
+        let usableHeight = page.height - margin * 2 - footerSpace + 20
 
         func beginPage() {
             if pageNumber > 0 { endPage() }
@@ -187,12 +193,13 @@ enum Exporter {
                                 options: [.usesLineFragmentOrigin, .usesFontLeading]).height)
         }
         func draw(_ s: NSAttributedString, at p: CGPoint, width: CGFloat) {
+            if measuring { return }
             CanvasRenderer.withFlippedAppKit(ctx) {
                 s.draw(with: CGRect(x: p.x, y: p.y, width: width, height: height(s, width) + 2),
                        options: [.usesLineFragmentOrigin, .usesFontLeading])
             }
         }
-        func ensure(_ h: CGFloat) { if y + h > page.height - margin - footerSpace + 20 { beginPage() } }
+        func ensure(_ h: CGFloat) { if !measuring, y + h > page.height - margin - footerSpace + 20 { beginPage() } }
         func block(_ s: NSAttributedString, indent: CGFloat, spacingAfter: CGFloat = 8) {
             let w = contentWidth - indent
             let h = height(s, w)
@@ -218,13 +225,16 @@ enum Exporter {
                     let w = contentWidth - indent - 16
                     let h = height(s, w)
                     ensure(h + 12)
-                    ctx.setFillColor(CGColor(gray: 0.94, alpha: 1))
-                    ctx.fill(CGRect(x: margin + indent, y: y, width: contentWidth - indent, height: h + 12))
+                    if !measuring {
+                        ctx.setFillColor(CGColor(gray: 0.94, alpha: 1))
+                        ctx.fill(CGRect(x: margin + indent, y: y, width: contentWidth - indent, height: h + 12))
+                    }
                     draw(s, at: CGPoint(x: margin + indent + 8, y: y + 6), width: w)
                     y += h + 20
                 case .rule:
                     ensure(10)
-                    ctx.setFillColor(CGColor(gray: 0.8, alpha: 1)); ctx.fill(CGRect(x: margin + indent, y: y + 4, width: contentWidth - indent, height: 0.5))
+                    if !measuring { ctx.setFillColor(CGColor(gray: 0.8, alpha: 1)) }
+                    if !measuring { ctx.fill(CGRect(x: margin + indent, y: y + 4, width: contentWidth - indent, height: 0.5)) }
                     y += 12
                 case let .list(ordered, start, items):
                     var counts: [Int: Int] = [:]
@@ -264,33 +274,56 @@ enum Exporter {
             let h = NSAttributedString(string: heading(step, numbers: numbers, guide: guide), attributes: [
                 .font: NSFont.systemFont(ofSize: step.level == 0 ? 16 : 14, weight: .bold), .foregroundColor: headingColor,
             ])
-            // Keep a heading with the start of its content.
-            ensure(height(h, contentWidth - indent) + 120)
-            y += 6
-            block(h, indent: indent, spacingAfter: 8)
+            var imageMaxHeight = page.height - margin * 2 - footerSpace - 20
 
             func drawImage() {
-                guard !step.canvas.images.isEmpty, let img = CanvasRenderer(step: step, images: doc.images).makeImage(scale: 2) else { return }
+                guard !step.canvas.images.isEmpty else { return }
                 let maxW = contentWidth - indent
-                let maxH = page.height - margin * 2 - footerSpace - 20
                 var size = step.canvas.size
-                let s = min(1, maxW / size.width, maxH / size.height)
+                let s = min(1, maxW / size.width, imageMaxHeight / size.height)
                 size = CGSize(width: size.width * s, height: size.height * s)
                 ensure(size.height + 10)
-                let r = CGRect(x: margin + indent, y: y, width: size.width, height: size.height)
-                ctx.saveGState()
-                ctx.interpolationQuality = .high
-                CanvasRenderer.drawImage(img, in: r, ctx: ctx)
-                ctx.restoreGState()
-                ctx.setStrokeColor(CGColor(gray: 0.82, alpha: 1)); ctx.setLineWidth(0.5); ctx.stroke(r)
+                if !measuring, let img = CanvasRenderer(step: step, images: doc.images).makeImage(scale: 2) {
+                    let r = CGRect(x: margin + indent, y: y, width: size.width, height: size.height)
+                    ctx.saveGState()
+                    ctx.interpolationQuality = .high
+                    CanvasRenderer.drawImage(img, in: r, ctx: ctx)
+                    ctx.restoreGState()
+                    ctx.setStrokeColor(CGColor(gray: 0.82, alpha: 1)); ctx.setLineWidth(0.5); ctx.stroke(r)
+                }
                 y += size.height + 14
             }
-            if step.mediaPosition == .textAbove {
-                markdown(step.text, indent: indent); drawImage()
-            } else {
-                drawImage(); markdown(step.text, indent: indent)
+            func layoutStep() {
+                y += 6
+                block(h, indent: indent, spacingAfter: 8)
+                if step.mediaPosition == .textAbove {
+                    markdown(step.text, indent: indent); drawImage()
+                } else {
+                    drawImage(); markdown(step.text, indent: indent)
+                }
+                y += 8
             }
-            y += 8
+            func measure() -> CGFloat {
+                let saved = y
+                measuring = true; y = 0
+                layoutStep()
+                let total = y
+                measuring = false; y = saved
+                return total
+            }
+
+            if keepStepsTogether {
+                // Shrink a tall image (to no less than 40% of a page) so the step fits on one
+                // page, then start a new page if it doesn't fit in what's left of this one.
+                let textOnly: CGFloat = { let keep = imageMaxHeight; imageMaxHeight = 0; defer { imageMaxHeight = keep }; return measure() }()
+                imageMaxHeight = min(imageMaxHeight, max(usableHeight * 0.4, usableHeight - textOnly - 24))
+                let total = measure()
+                if total <= usableHeight { ensure(total) }
+            } else {
+                // Keep a heading with the start of its content.
+                ensure(height(h, contentWidth - indent) + 120)
+            }
+            layoutStep()
         }
         endPage()
         ctx.closePDF()
