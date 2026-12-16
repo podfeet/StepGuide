@@ -197,7 +197,7 @@ enum CaptureService {
         }
         if delay > 0 { await Countdown.run(seconds: delay) }
 
-        let title = frontWindowTitle()
+        let frontTitle = frontWindowTitle()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("capture-\(UUID().uuidString).png")
         // With a delay, the screen is captured as is (so open menus stay open); crop it afterwards.
         var args = ["-x"]
@@ -210,7 +210,10 @@ enum CaptureService {
         await run("/usr/sbin/screencapture", args)
         defer { try? FileManager.default.removeItem(at: url) }
         guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
-        return CapturedImage(data: data, title: title)
+        // In window/area mode the capture ends with a click, so the pointer is over the window
+        // that was picked. That beats the front app, which may be StepGuide itself.
+        let picked = mode == .interactive && delay == 0 ? windowTitle(at: NSEvent.mouseLocation) : nil
+        return CapturedImage(data: data, title: picked ?? frontTitle)
     }
 
     @MainActor
@@ -240,16 +243,38 @@ enum CaptureService {
         }
     }
 
-    /// The title of the frontmost app's front window, used as the default step title.
-    static func frontWindowTitle() -> String? {
-        guard let app = NSWorkspace.shared.frontmostApplication,
-              app.bundleIdentifier != Bundle.main.bundleIdentifier else { return nil }
+    /// The title of the topmost window of another app under a screen point (Cocoa coordinates),
+    /// or that app's name when the window has no title.
+    static func windowTitle(at point: NSPoint) -> String? {
+        guard let primary = NSScreen.screens.first else { return nil }
+        // Window bounds use a top-left origin on the primary screen.
+        let p = CGPoint(x: point.x, y: primary.frame.maxY - point.y)
+        let me = ProcessInfo.processInfo.processIdentifier
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        let name = info.first {
-            ($0[kCGWindowOwnerPID as String] as? pid_t) == app.processIdentifier && ($0[kCGWindowLayer as String] as? Int) == 0
-        }?[kCGWindowName as String] as? String
-        if let name, !name.isEmpty { return name }
-        return app.localizedName
+        for w in info {   // Front to back.
+            guard (w[kCGWindowLayer as String] as? Int) == 0,
+                  (w[kCGWindowOwnerPID as String] as? pid_t) != me,
+                  let b = w[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: b), r.contains(p) else { continue }
+            if let name = w[kCGWindowName as String] as? String, !name.isEmpty { return name }
+            return w[kCGWindowOwnerName as String] as? String
+        }
+        return nil
+    }
+
+    /// The title of the frontmost app's front window, used as the default step title. When
+    /// StepGuide itself is in front (its Capture button was used), the topmost window of any
+    /// other app is used instead.
+    static func frontWindowTitle() -> String? {
+        let me = ProcessInfo.processInfo.processIdentifier
+        let front = NSWorkspace.shared.frontmostApplication.flatMap { $0.processIdentifier == me ? nil : $0.processIdentifier }
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let windows = info.filter {
+            ($0[kCGWindowLayer as String] as? Int) == 0 && ($0[kCGWindowOwnerPID as String] as? pid_t) != me
+        }
+        guard let w = windows.first(where: { front == nil || ($0[kCGWindowOwnerPID as String] as? pid_t) == front }) else { return nil }
+        if let name = w[kCGWindowName as String] as? String, !name.isEmpty { return name }
+        return w[kCGWindowOwnerName as String] as? String
     }
 }
 
