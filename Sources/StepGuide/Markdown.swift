@@ -199,17 +199,17 @@ struct MarkdownPreview: View {
     private func blockView(_ block: MarkdownBlock) -> some View {
         switch block {
         case let .heading(level, text):
-            Text(MarkdownParser.inline(text))
+            InlineMarkdownText(text)
                 .font(.system(size: fontSize * (level == 1 ? 1.6 : level == 2 ? 1.35 : 1.15), weight: .bold))
                 .accessibilityAddTraits(.isHeader)
         case let .paragraph(t):
-            Text(MarkdownParser.inline(t))
+            InlineMarkdownText(t)
         case let .code(c):
             Text(c).font(.system(size: fontSize * 0.92, design: .monospaced))
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
         case let .quote(q):
-            Text(MarkdownParser.inline(q)).foregroundStyle(.secondary)
+            InlineMarkdownText(q).foregroundStyle(.secondary)
                 .padding(.leading, 10)
                 .overlay(alignment: .leading) { Rectangle().fill(.tertiary).frame(width: 3) }
         case .rule:
@@ -220,7 +220,7 @@ struct MarkdownPreview: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(entry.marker).monospacedDigit().foregroundStyle(.secondary)
                             .frame(minWidth: 18, alignment: .trailing)
-                        Text(MarkdownParser.inline(entry.item.text))
+                        InlineMarkdownText(entry.item.text)
                     }
                     .padding(.leading, CGFloat(entry.item.indent) * 20)
                 }
@@ -236,5 +236,68 @@ struct MarkdownPreview: View {
             counts[item.indent] = n
             return (ordered ? "\(n)." : "•", item)
         }
+    }
+}
+
+/// Inline Markdown text whose links show the pointing-hand cursor, as links do elsewhere on the Mac.
+/// SwiftUI's Text opens links but keeps the text cursor, so each link gets a clear hover area
+/// placed from the text's own layout. VoiceOver still reads and follows the link in the text.
+struct InlineMarkdownText: View {
+    let attributed: AttributedString
+    @Environment(\.openURL) private var openURL
+
+    init(_ markdown: String) { attributed = MarkdownParser.inline(markdown) }
+
+    private struct LinkTag: TextAttribute { let url: URL }
+
+    private struct LinkArea: Identifiable {
+        let id: Int
+        let rect: CGRect
+        let url: URL
+    }
+
+    var body: some View {
+        if attributed.runs.contains(where: { $0.link != nil }) {
+            tagged
+                .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+                    GeometryReader { proxy in
+                        ForEach(areas(layouts, proxy)) { area in
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .frame(width: area.rect.width, height: area.rect.height)
+                                .position(x: area.rect.midX, y: area.rect.midY)
+                                .pointerStyle(.link)
+                                .onTapGesture { openURL(area.url) }
+                                .accessibilityHidden(true)
+                        }
+                    }
+                }
+        } else {
+            Text(attributed)
+        }
+    }
+
+    /// The same text, with each link run marked so its place can be found in the layout.
+    private var tagged: Text {
+        attributed.runs.reduce(Text(verbatim: "")) { text, run in
+            let piece = Text(AttributedString(attributed[run.range]))
+            guard let url = run.link else { return text + piece }
+            return text + piece.customAttribute(LinkTag(url: url))
+        }
+    }
+
+    private func areas(_ layouts: [Text.LayoutKey.AnchoredLayout], _ proxy: GeometryProxy) -> [LinkArea] {
+        var result: [LinkArea] = []
+        for anchored in layouts {
+            let origin = proxy[anchored.origin]
+            for line in anchored.layout {
+                for run in line {
+                    guard let tag = run[LinkTag.self] else { continue }
+                    let r = run.typographicBounds.rect.offsetBy(dx: origin.x, dy: origin.y)
+                    result.append(LinkArea(id: result.count, rect: r, url: tag.url))
+                }
+            }
+        }
+        return result
     }
 }

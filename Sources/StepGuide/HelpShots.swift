@@ -172,7 +172,7 @@ enum HelpShots {
         window.makeKeyAndOrderFront(nil)
         await pause(1.5)
         _ = await shot(window, "help-home.png")
-        for id in ["getting-started", "annotation-tools", "styling"] {
+        for id in ["getting-started", "annotation-tools", "styling", "voiceover"] {
             HelpNavigator.shared.open(id)
             await pause(1.2)
             _ = await shot(window, "help-\(id).png")
