@@ -4,6 +4,7 @@ struct DocumentView: View {
     @Binding var document: GuideDocument
     let fileURL: URL?
     @State private var editor = EditorState()
+    @State private var toolKeyMonitor: Any?
     @Environment(\.controlActiveState) private var activeState
 
     var body: some View {
@@ -27,15 +28,41 @@ struct DocumentView: View {
         .toolbar { toolbarContent }
         .sheet(isPresented: $editor.showPlaceAtText) { PlaceAtTextSheet(editor: editor) }
         .focusedSceneValue(\.editor, editor)
+        .background(WindowReader { [editor] in editor.window = $0 })
         .onAppear {
+            installToolKeyMonitor()
             CaptureRouter.shared.activeEditor = editor
             if document.guide.steps.isEmpty { editor.selectedStepID = EditorState.overviewID }
+        }
+        .onDisappear {
+            if let toolKeyMonitor { NSEvent.removeMonitor(toolKeyMonitor) }
+            toolKeyMonitor = nil
         }
         .onChange(of: fileURL) { editor.fileURL = fileURL }
         .onChange(of: document.guide) { editor.documentDidChange() }
         .onChange(of: document.images.count) { editor.documentDidChange() }
         .onChange(of: activeState) {
             if activeState == .key { CaptureRouter.shared.activeEditor = editor }
+        }
+    }
+
+    /// Tool keys (V A R O H T N B C) work anywhere in the window, not only once the canvas has
+    /// focus, so a tool can be chosen without clicking the image (which would draw with the old
+    /// tool). Typing in a text field is left alone.
+    private func installToolKeyMonitor() {
+        guard toolKeyMonitor == nil else { return }
+        toolKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [editor] event in
+            // The window is read through the editor (a class); a captured @State would be stale.
+            guard let w = editor.window, event.window === w, w.attachedSheet == nil,
+                  event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+                  !(w.firstResponder is NSText),
+                  !(editor.currentStep?.canvas.images.isEmpty ?? true),
+                  let ch = event.charactersIgnoringModifiers?.lowercased().first,
+                  let tool = Tool.allCases.first(where: { $0.key == ch })
+            else { return event }
+            editor.tool = tool
+            editor.announce("\(tool.label) tool")
+            return nil
         }
     }
 
@@ -417,5 +444,22 @@ struct AltTextField: View {
             }
         }
         .padding(.top, 6)
+    }
+}
+
+/// Reports the window a view is in.
+struct WindowReader: NSViewRepresentable {
+    let onChange: (NSWindow?) -> Void
+    func makeNSView(context: Context) -> NSView { Reader(onChange: onChange) }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+    private final class Reader: NSView {
+        let onChange: (NSWindow?) -> Void
+        init(onChange: @escaping (NSWindow?) -> Void) { self.onChange = onChange; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { fatalError() }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let w = window
+            DispatchQueue.main.async { self.onChange(w) }
+        }
     }
 }

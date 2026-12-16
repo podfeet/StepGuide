@@ -61,6 +61,7 @@ final class EditorState {
 
     @ObservationIgnored var document: Binding<GuideDocument>!
     @ObservationIgnored var fileURL: URL?
+    @ObservationIgnored weak var window: NSWindow?
     /// Bumped whenever the document changes (edits, undo, redo). The document lives in a
     /// binding that Observation can't see, so `doc` reads this to make views that show the
     /// document redraw when it changes.
