@@ -81,7 +81,7 @@ The first capture there asks for Screen Recording permission.
 
 ## Help
 
-**Help ▸ StepGuide Help** (⌘?) opens a searchable help window. Its topics are Markdown files in
+**Help ▸ StepGuide Help** opens a searchable help window. Its topics are Markdown files in
 `Resources/Help/topics` (a `# Title`, then `Section:` and `Summary:` lines; files are listed in
 name order; link between topics with `help:topic-name`). Its pictures are in
 `Resources/Help/images` and are made from a real StepGuide window by

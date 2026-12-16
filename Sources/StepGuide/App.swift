@@ -151,7 +151,6 @@ struct AppCommands: Commands {
 
         CommandGroup(replacing: .help) {
             Button("StepGuide Help") { openWindow(id: "help") }
-                .keyboardShortcut("?", modifiers: .command)
         }
 
         CommandGroup(after: .sidebar) {

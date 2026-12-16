@@ -38,4 +38,3 @@ Summary: Every keyboard shortcut in StepGuide, in one place.
 ## Window
 
 - **⌥⌘I**: Show or hide the inspector
-- **⌘?**: StepGuide Help
