@@ -146,7 +146,10 @@ struct ExportMenuItems: View {
         Button("Preview HTML…") { ExportPreview.show(.html, editor: editor) }
         Divider()
         Button("Export as PDF…") { Exporter.run(.pdf, editor: editor) }
-        Button("Export as HTML…") { Exporter.run(.html, editor: editor) }
+        Button("Export as HTML Folder…") { Exporter.run(.htmlFolder, editor: editor) }
+            .help("index.html and an images folder: small and easy to edit or post, for example to WordPress")
+        Button("Export as Single HTML File…") { Exporter.run(.html, editor: editor) }
+            .help("One file with the images inside it, easy to send but large")
         Button("Export as Markdown…") { Exporter.run(.markdown, editor: editor) }
         Divider()
         Button("Copy Step Image") { editor.copyStepImage() }.disabled(editor.currentStep == nil)

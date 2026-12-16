@@ -1,7 +1,9 @@
 import AppKit
 import UniformTypeIdentifiers
 
-enum ExportFormat { case pdf, html, markdown }
+/// html is one self-contained file (images inside it as base64 text); htmlFolder is
+/// index.html plus an images folder, which is far smaller and easier to edit or post.
+enum ExportFormat { case pdf, html, htmlFolder, markdown }
 
 @MainActor
 enum Exporter {
@@ -25,6 +27,8 @@ enum Exporter {
         case .html: panel.allowedContentTypes = [.html]; panel.nameFieldStringValue = baseName + ".html"
         case .markdown: panel.allowedContentTypes = [.folder]; panel.nameFieldStringValue = baseName
             panel.message = "Creates a folder with index.md and an images folder."
+        case .htmlFolder: panel.allowedContentTypes = [.folder]; panel.nameFieldStringValue = baseName
+            panel.message = "Creates a folder with index.html and an images folder."
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
@@ -32,9 +36,15 @@ enum Exporter {
             case .pdf: try pdf(doc).write(to: url)
             case .html: try html(doc).write(to: url, atomically: true, encoding: .utf8)
             case .markdown: try markdown(doc, to: url)
+            case .htmlFolder: try htmlFolder(doc, to: url)
             }
             NSSound(named: "Glass")?.play()
-            NSWorkspace.shared.activateFileViewerSelecting([format == .markdown ? url.appendingPathComponent("index.md") : url])
+            let shown: URL = switch format {
+            case .markdown: url.appendingPathComponent("index.md")
+            case .htmlFolder: url.appendingPathComponent("index.html")
+            default: url
+            }
+            NSWorkspace.shared.activateFileViewerSelecting([shown])
             editor.announce("Exported")
         } catch {
             NSAlert(error: error).runModal()
@@ -87,10 +97,26 @@ enum Exporter {
 
     // MARK: HTML (one self-contained file)
 
-    static func html(_ doc: GuideDocument) -> String {
+    /// index.html plus images/step-NN.png.
+    static func htmlFolder(_ doc: GuideDocument, to folder: URL) throws {
+        let imagesDir = folder.appendingPathComponent("images")
+        try FileManager.default.createDirectory(at: imagesDir, withIntermediateDirectories: true)
+        let pngs = stepImages(doc)
+        var names: [UUID: String] = [:]
+        for (i, step) in doc.guide.steps.enumerated() {
+            guard let png = pngs[step.id] else { continue }
+            let name = String(format: "step-%02d.png", i + 1)
+            try png.write(to: imagesDir.appendingPathComponent(name))
+            names[step.id] = "images/" + name
+        }
+        try html(doc, imagePaths: names).write(to: folder.appendingPathComponent("index.html"), atomically: true, encoding: .utf8)
+    }
+
+    /// With imagePaths, images are linked files; without, they're embedded as base64 text.
+    static func html(_ doc: GuideDocument, imagePaths: [UUID: String]? = nil) -> String {
         let guide = doc.guide
         let numbers = guide.numberLabels()
-        let pngs = stepImages(doc)
+        let pngs = imagePaths == nil ? stepImages(doc) : [:]
         let title = MarkdownParser.escapeHTML(guide.subject.isEmpty ? "Guide" : guide.subject)
         var body = "<header><h1>\(title)</h1>"
         if !guide.summary.isEmpty { body += MarkdownParser.html(guide.summary, headingOffset: 1) }
@@ -101,13 +127,14 @@ enum Exporter {
             section += "<h\(level)>\(MarkdownParser.escapeHTML(heading(step, numbers: numbers, guide: guide)))</h\(level)>\n"
             let text = step.text.isEmpty ? "" : "<div class=\"text\">\(MarkdownParser.html(step.text, headingOffset: level))</div>\n"
             var figure = ""
-            if let png = pngs[step.id] {
+            let src: String? = imagePaths.map { $0[step.id] } ?? pngs[step.id].map { "data:image/png;base64,\($0.base64EncodedString())" }
+            if let src {
                 let size = step.canvas.size
                 // Same size limit as PDFs: points and CSS pixels match.
                 let limit = UserDefaults.standard.double(forKey: "exportMaxImageWidth")
                 let w = limit > 0 ? min(size.width, limit) : size.width
                 let h = size.height * w / max(size.width, 1)
-                figure = "<figure><img src=\"data:image/png;base64,\(png.base64EncodedString())\" width=\"\(Int(w))\" height=\"\(Int(h))\" alt=\"\(MarkdownParser.escapeHTML(step.altText))\"></figure>\n"
+                figure = "<figure><img src=\"\(src)\" width=\"\(Int(w))\" height=\"\(Int(h))\" alt=\"\(MarkdownParser.escapeHTML(step.altText))\"></figure>\n"
             }
             section += step.mediaPosition == .textAbove ? text + figure : figure + text
             body += section + "</section>\n"

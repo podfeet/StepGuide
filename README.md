@@ -60,8 +60,9 @@ The first capture there asks for Screen Recording permission.
   blur amount and shadow (size and direction, lower right by default); Text annotations are
   typed right on the image. Style presets, "use for
   new", and "apply to all".
-- Export: PDF, a single self-contained HTML file, a Markdown folder, and the single annotated
-  image (copy or save). Preview PDF and Preview HTML show the result before saving. Settings
+- Export: PDF; HTML as a folder (index.html plus an images folder, small and easy to edit or post
+  to WordPress) or as one self-contained file (images embedded as base64 text, so large); a
+  Markdown folder; and the single annotated image (copy or save). Preview PDF and Preview HTML show the result before saving. Settings
   (also in the preview window): portrait or landscape PDF pages, keeping each step's image on the
   same page as its text, and the largest width images are shown at.
 
@@ -70,7 +71,7 @@ The first capture there asks for Screen Recording permission.
 - Each annotation is its own VoiceOver element, described in words using text found in the
   screenshot (for example “Counter 2, near ‘All Contacts’. List item: Tap mobile”), with
   actions to move, resize, delete and renumber.
-- On the canvas: tool keys V A R O H T N B C; Return adds the current tool's annotation; Tab
+- Tool keys V A R O H T N B C work anywhere in the window except while typing. On the canvas: Return adds the current tool's annotation; Tab
   cycles annotations; arrows move (⇧ for 10 points); ⌥-arrows resize; Delete removes.
 - **Add Annotation at Text…** (⌥⌘F) places a counter, box, arrow or other annotation next to
   any text found in the screenshot, without pointing.

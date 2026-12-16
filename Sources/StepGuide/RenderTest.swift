@@ -32,6 +32,7 @@ enum RenderTest {
             try Exporter.pdf(doc).write(to: output.appendingPathComponent("guide.pdf"))
             try Exporter.html(doc).write(to: output.appendingPathComponent("guide.html"), atomically: true, encoding: .utf8)
             try Exporter.markdown(doc, to: output.appendingPathComponent("markdown"))
+            try Exporter.htmlFolder(doc, to: output.appendingPathComponent("html-folder"))
             print("Numbers:", doc.guide.steps.map { doc.guide.numberLabels()[$0.id] ?? "-" })
             print("OK")
         } catch {

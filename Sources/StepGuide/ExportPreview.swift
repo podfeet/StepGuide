@@ -37,9 +37,18 @@ struct ExportPreviewView: View {
             HStack {
                 ExportSettingsControls(format: format)
                 Spacer()
-                Button("Save…") { Exporter.run(format, editor: editor) }
-                    .keyboardShortcut("s", modifiers: .command)
-                    .buttonStyle(.borderedProminent)
+                if format == .pdf {
+                    Button("Save…") { Exporter.run(.pdf, editor: editor) }
+                        .keyboardShortcut("s", modifiers: .command)
+                        .buttonStyle(.borderedProminent)
+                } else {
+                    Button("Save Single File…") { Exporter.run(.html, editor: editor) }
+                        .help("One file with the images inside it")
+                    Button("Save Folder…") { Exporter.run(.htmlFolder, editor: editor) }
+                        .keyboardShortcut("s", modifiers: .command)
+                        .buttonStyle(.borderedProminent)
+                        .help("index.html and an images folder")
+                }
             }
             .padding(10)
             Divider()
