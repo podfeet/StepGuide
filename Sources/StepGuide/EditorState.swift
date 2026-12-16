@@ -226,7 +226,15 @@ final class EditorState {
         Task {
             let shot = await CaptureService.capture(mode: mode, delay: delay)
             router.isCapturing = false
-            if let shot { receive(shot, intent: intent) }
+            if let shot {
+                receive(shot, intent: intent)
+                // Come forward to show the new step, even when the shortcut was pressed in
+                // another app (Settings can turn this off).
+                if UserDefaults.standard.object(forKey: "activateAfterCapture") as? Bool ?? true {
+                    NSApp.activate()
+                    window?.makeKeyAndOrderFront(nil)
+                }
+            }
         }
     }
 

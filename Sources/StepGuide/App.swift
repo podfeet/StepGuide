@@ -138,6 +138,7 @@ struct SettingsView: View {
     @AppStorage("hideDuringCapture") private var hide = true
     @AppStorage("includeCursor") private var cursor = false
     @AppStorage("captureStartsInWindowMode") private var startInWindow = false
+    @AppStorage("activateAfterCapture") private var activateAfter = true
     @AppStorage("editorFontSize") private var fontSize = 14.0
     @AppStorage("autoAltText") private var autoAltText = true
 
@@ -155,6 +156,7 @@ struct SettingsView: View {
                 Text("While choosing, press Space to switch between area and window, as in macOS's own screenshots.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Hide this app while capturing", isOn: $hide)
+                Toggle("Bring this app forward after each capture", isOn: $activateAfter)
                 Toggle("Include the pointer in full-screen and delayed captures", isOn: $cursor)
                 Toggle("Draft alt text for new screenshots", isOn: $autoAltText)
             }
