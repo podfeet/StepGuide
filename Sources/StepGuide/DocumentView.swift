@@ -262,7 +262,10 @@ struct StepRow: View {
                     .frame(minWidth: 22, alignment: .leading)
             }
             Text(step.title.isEmpty ? "Untitled step" : step.title)
-                .lineLimit(2)
+                // One line: a row whose height depends on the sidebar's width can send the
+                // list into an endless layout loop while the window is resized.
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .foregroundStyle(step.title.isEmpty ? .secondary : .primary)
             Spacer(minLength: 0)
             if step.isMissingAltText {
@@ -273,7 +276,8 @@ struct StepRow: View {
         }
         .padding(.leading, CGFloat(step.level) * 16)
         .contentShape(Rectangle())
-        .help(step.isMissingAltText ? "This step's image has no alt text. Add it below the image, or in the inspector." : "")
+        .help(step.isMissingAltText ? "\(step.title.isEmpty ? "Untitled step" : step.title) — this step's image has no alt text. Add it below the image, or in the inspector."
+              : (step.title.isEmpty ? "Untitled step" : step.title))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([number.map { "Step \($0)" }, step.title.isEmpty ? "Untitled" : step.title].compactMap { $0 }.joined(separator: ", "))
         .accessibilityValue([
