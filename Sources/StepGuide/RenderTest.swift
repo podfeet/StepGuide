@@ -20,6 +20,10 @@ enum RenderTest {
                     (text: t.string, rect: CGRect(x: t.rect.minX * step.canvas.images[0].frame.width, y: t.rect.minY * step.canvas.images[0].frame.height,
                                                   width: t.rect.width * step.canvas.images[0].frame.width, height: t.rect.height * step.canvas.images[0].frame.height))
                 }
+                print("Alt draft \(i + 1):", EditorState.altTextDraft(
+                    title: step.title, labels: EditorState.reliableLabels(texts),
+                    counters: step.canvas.annotations.filter { $0.kind == .counter }.count))
+                print("  raw OCR:", texts.map { "\($0.string) (\(String(format: "%.2f", $0.confidence)))" }.joined(separator: " | "))
                 for a in step.canvas.annotations {
                     print("VO:", AnnotationDescriber.describe(a, step: step, texts: mapped))
                 }

@@ -10,6 +10,8 @@ struct RecognizedText: Hashable, Identifiable {
     let string: String
     /// Normalized to the image, origin top-left.
     let rect: CGRect
+    /// Vision's confidence in the reading, 0 to 1.
+    var confidence: Float = 1
 }
 
 @MainActor @Observable
@@ -49,9 +51,10 @@ final class OCRStore {
         request.usesLanguageCorrection = true
         try? VNImageRequestHandler(cgImage: cg).perform([request])
         return (request.results ?? []).compactMap { obs in
-            guard let s = obs.topCandidates(1).first?.string else { return nil }
+            guard let c = obs.topCandidates(1).first else { return nil }
             let b = obs.boundingBox
-            return RecognizedText(string: s, rect: CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height))
+            return RecognizedText(string: c.string, rect: CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height),
+                                  confidence: c.confidence)
         }
     }
 

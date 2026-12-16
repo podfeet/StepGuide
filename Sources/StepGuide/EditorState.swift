@@ -469,28 +469,44 @@ final class EditorState {
 
     private func draftAltText(stepID: UUID, onlyIfEmpty: Bool) async {
         guard let step = doc.guide.steps.first(where: { $0.id == stepID }) else { return }
-        var words: [String] = []
+        var texts: [RecognizedText] = []
         for img in step.canvas.images {
-            let found = await OCRStore.shared.recognizedTexts(for: img.imageID, data: doc.images[img.imageID])
-            words += found.map(\.string)
+            texts += await OCRStore.shared.recognizedTexts(for: img.imageID, data: doc.images[img.imageID])
         }
         // The step may have been edited or deleted while text recognition ran.
         guard let i = doc.guide.steps.firstIndex(where: { $0.id == stepID }) else { return }
         let current = doc.guide.steps[i]
         if onlyIfEmpty && !current.altText.isBlank { return }
-        let draft = Self.altTextDraft(title: current.title, words: words,
+        let draft = Self.altTextDraft(title: current.title, labels: Self.reliableLabels(texts),
                                       counters: current.canvas.annotations.filter { $0.kind == .counter }.count)
         document.wrappedValue.guide.steps[i].altText = draft
     }
 
-    static func altTextDraft(title: String, words: [String], counters: Int) -> String {
-        var s = "Screenshot"
-        if !title.isBlank { s += " of “\(title)”" }
-        let shown = words.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.count > 1 }.prefix(12)
-        if !shown.isEmpty { s += ", showing " + shown.joined(separator: ", ") }
-        s += "."
+    static func altTextDraft(title: String, labels: [String], counters: Int) -> String {
+        var s = title.isBlank ? "Screenshot." : "Screenshot of “\(title.trimmingCharacters(in: .whitespacesAndNewlines))”."
+        if !labels.isEmpty { s += " Visible text includes " + labels.map { "“\($0)”" }.joined(separator: ", ") + "." }
         if counters > 0 { s += " \(counters) numbered marker\(counters == 1 ? "" : "s")." }
         return s
+    }
+
+    /// Text from a screenshot that is worth quoting: read with good confidence and made of real
+    /// words, largest (titles, headings) first. Small or blurry text often comes back as
+    /// gibberish, which is worse than leaving it out.
+    static func reliableLabels(_ texts: [RecognizedText], limit: Int = 6) -> [String] {
+        let checker = NSSpellChecker.shared
+        var seen = Set<String>()
+        var result: [String] = []
+        for t in texts.sorted(by: { $0.rect.height > $1.rect.height }) where t.confidence >= 0.5 {
+            let s = t.string.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+            guard (3...40).contains(s.count) else { continue }
+            let words = s.split(whereSeparator: { !$0.isLetter }).map(String.init).filter { $0.count >= 2 }
+            guard !words.isEmpty else { continue }
+            let real = words.filter { checker.checkSpelling(of: $0, startingAt: 0).location == NSNotFound }.count
+            guard Double(real) / Double(words.count) >= 0.75, seen.insert(s.lowercased()).inserted else { continue }
+            result.append(s)
+            if result.count == limit { break }
+        }
+        return result
     }
 
     // MARK: Step image output
