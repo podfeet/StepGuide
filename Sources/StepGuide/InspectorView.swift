@@ -239,7 +239,7 @@ struct ImageInspector: View {
                         .help("Show the screenshot at the size it was captured")
                 }
             }
-            Text("Changes how big this image appears on the canvas and in exports, for example to fit two side by side. Annotations on it keep their places on the picture. The screenshot itself keeps its full resolution.")
+            Text("Changes how big this image appears on the canvas and in exports, for example to fit two side by side. You can also drag a corner handle of the selected image. Annotations on it keep their places on the picture. The screenshot itself keeps its full resolution.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         if (editor.currentStep?.canvas.images.count ?? 0) > 1 {

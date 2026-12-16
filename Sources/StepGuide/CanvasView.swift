@@ -19,6 +19,8 @@ struct CanvasView: View {
         case move(UUID, Annotation)
         case resize(UUID, Int)
         case moveImage(UUID, CGRect, [Annotation])
+        /// Dragging an image's corner handle: original frame, which corner, annotations on it.
+        case resizeImage(UUID, CGRect, Int, [Annotation])
         case crop(CGRect)
         case none
     }
@@ -167,6 +169,12 @@ struct CanvasView: View {
                 .frame(width: img.frame.width * z, height: img.frame.height * z)
                 .offset(x: img.frame.minX * z, y: img.frame.minY * z)
                 .allowsHitTesting(false)
+            ForEach(Array(Self.corners(of: img.frame).enumerated()), id: \.offset) { _, p in
+                Rectangle().fill(.white).overlay(Rectangle().stroke(Color.accentColor, lineWidth: 1.5))
+                    .frame(width: 10, height: 10)
+                    .offset(x: p.x * z - 5, y: p.y * z - 5)
+                    .allowsHitTesting(false)
+            }
         }
     }
 
@@ -230,15 +238,33 @@ struct CanvasView: View {
             }
     }
 
+    /// Top left, top right, bottom left, bottom right.
+    static func corners(of r: CGRect) -> [CGPoint] {
+        [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY)]
+    }
+
     private func begin(at p: CGPoint, zoom z: CGFloat) {
         focused = true
         var c = step.canvas
+        // The handles of the selected annotation can be dragged whichever tool is chosen, so a
+        // just-drawn arrow can be adjusted without switching to the Select tool.
+        if editor.tool != .crop, let sel = c.annotations.first(where: { $0.id == editor.selectedAnnotationID }),
+           let h = CanvasGeometry.handles(of: sel).firstIndex(where: { hypot($0.x - p.x, $0.y - p.y) <= 8 / z }) {
+            drag = .resize(sel.id, h)
+            draft = c
+            return
+        }
+        // Likewise the corner handles of the selected image resize it.
+        if editor.tool != .crop, let img = c.images.first(where: { $0.id == editor.selectedImageID }),
+           let corner = Self.corners(of: img.frame).firstIndex(where: { hypot($0.x - p.x, $0.y - p.y) <= 8 / z }) {
+            let riders = c.annotationIDs(on: img.id)
+            drag = .resizeImage(img.id, img.frame, corner, c.annotations.filter { riders.contains($0.id) })
+            draft = c
+            return
+        }
         switch editor.tool {
         case .select:
-            if let sel = c.annotations.first(where: { $0.id == editor.selectedAnnotationID }),
-               let h = CanvasGeometry.handles(of: sel).firstIndex(where: { hypot($0.x - p.x, $0.y - p.y) <= 8 / z }) {
-                drag = .resize(sel.id, h)
-            } else if let id = CanvasGeometry.hitTest(p, in: c, tolerance: 5 / z),
+            if let id = CanvasGeometry.hitTest(p, in: c, tolerance: 5 / z),
                       let a = c.annotations.first(where: { $0.id == id }) {
                 if a.kind == .text, (NSApp.currentEvent?.clickCount ?? 1) >= 2 {
                     editor.beginEditingText(id)
@@ -304,6 +330,23 @@ struct CanvasView: View {
             for original in riders {
                 if let j = c.annotations.firstIndex(where: { $0.id == original.id }) {
                     var a = original; a.offset(by: d); c.annotations[j] = a
+                }
+            }
+        case let .resizeImage(id, frame, corner, riders):
+            // Keep the picture's proportions; the opposite corner stays put.
+            let anchor = Self.corners(of: frame)[3 - corner]
+            let k = max(40, abs(current.x - anchor.x)) / max(frame.width, 1)
+            let size = CGSize(width: frame.width * k, height: frame.height * k)
+            let origin = CGPoint(x: corner == 0 || corner == 2 ? anchor.x - size.width : anchor.x,
+                                 y: corner == 0 || corner == 1 ? anchor.y - size.height : anchor.y)
+            if let i = c.images.firstIndex(where: { $0.id == id }) { c.images[i].frame = CGRect(origin: origin, size: size) }
+            func scaled(_ p: CGPoint) -> CGPoint {
+                CGPoint(x: origin.x + (p.x - frame.minX) * k, y: origin.y + (p.y - frame.minY) * k)
+            }
+            for original in riders {
+                if let j = c.annotations.firstIndex(where: { $0.id == original.id }) {
+                    c.annotations[j].start = scaled(original.start)
+                    c.annotations[j].end = scaled(original.end)
                 }
             }
         case .crop:
