@@ -56,10 +56,10 @@ The first capture there asks for Screen Recording permission.
 - Markdown text with a Markdown menu (⌘B, ⌘I, ⌘E code, ⌘K link, ⌘⇧7 numbered list) and a preview.
 - Annotations: arrow, rectangle, ellipse, highlight, text, counter, blur, crop. Counters
   renumber themselves, can start at any number, use 1/A/a styles, and pair with the step's
-  numbered list. A format bar above the image sets color, thickness, size, arrow ends, fill
-  blur amount and shadow (size and direction, lower right by default); Text annotations are
-  typed right on the image. Style presets, "use for
-  new", and "apply to all".
+  numbered list. The right sidebar sets color, thickness, size, arrow ends, fill, blur
+  amount and shadow (size and direction, lower right by default) for the selected annotation,
+  or for the next one a tool draws. Text annotations are typed right on the image. Style
+  presets, "use for new", and "apply to all".
 - Export: PDF; HTML as a folder (index.html plus an images folder, small and easy to edit or post
   to WordPress) or as one self-contained file (images embedded as base64 text, so large); a
   Markdown folder; and the single annotated image (copy or save). Preview PDF and Preview HTML show the result before saving. Settings

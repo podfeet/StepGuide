@@ -5,6 +5,18 @@ struct InspectorView: View {
 
     var body: some View {
         Form {
+            if editor.selectedAnnotation == nil, let kind = editor.tool.kind {
+                NewAnnotationStyleSection(kind: kind)
+            }
+            if editor.tool == .crop {
+                Section {
+                    Label(editor.selectedImageID != nil && (editor.currentStep?.canvas.images.count ?? 0) > 1
+                          ? "Drag across the selected image to crop just that image."
+                          : "Drag to crop the whole canvas. To crop one image, select it first.",
+                          systemImage: "crop")
+                        .foregroundStyle(.secondary)
+                } header: { Text("Crop") }
+            }
             if let a = editor.selectedAnnotation {
                 AnnotationInspector(annotation: a, editor: editor)
             } else if let step = editor.currentStep, let img = step.canvas.images.first(where: { $0.id == editor.selectedImageID }) {
@@ -25,7 +37,7 @@ private func colorBinding(_ get: @escaping () -> RGBA, _ set: @escaping (RGBA) -
     Binding(get: { get().color }, set: { set(RGBA($0)) })
 }
 
-private struct LabeledSlider: View {
+struct LabeledSlider: View {
     let title: String
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -55,7 +67,13 @@ struct AnnotationInspector: View {
         let id = annotation.id
         return Binding(
             get: { editor.currentStep?.canvas.annotations.first { $0.id == id }?[keyPath: kp] ?? annotation[keyPath: kp] },
-            set: { v in editor.updateAnnotation(id) { $0[keyPath: kp] = v } })
+            set: { v in
+                editor.updateAnnotation(id) { $0[keyPath: kp] = v }
+                // The next annotation of this kind looks like the last one styled.
+                if let updated = editor.currentStep?.canvas.annotations.first(where: { $0.id == id }) {
+                    PresetStore.shared.setDefault(updated.style, for: updated.kind)
+                }
+            })
     }
 
     var body: some View {
@@ -204,23 +222,6 @@ struct ImageInspector: View {
         }
     }
 
-    /// Scales the image's displayed size, and the annotations on it, about its top-left corner.
-    private func resize(by k: CGFloat) {
-        let id = image.id
-        editor.updateStep { s in
-            guard let i = s.canvas.images.firstIndex(where: { $0.id == id }) else { return }
-            let riders = s.canvas.annotationIDs(on: id)
-            let o = s.canvas.images[i].frame.origin
-            func scaled(_ p: CGPoint) -> CGPoint { CGPoint(x: o.x + (p.x - o.x) * k, y: o.y + (p.y - o.y) * k) }
-            s.canvas.images[i].frame.size = CGSize(width: s.canvas.images[i].frame.width * k, height: s.canvas.images[i].frame.height * k)
-            for j in s.canvas.annotations.indices where riders.contains(s.canvas.annotations[j].id) {
-                s.canvas.annotations[j].start = scaled(s.canvas.annotations[j].start)
-                s.canvas.annotations[j].end = scaled(s.canvas.annotations[j].end)
-            }
-            s.canvas.fitContent()
-        }
-    }
-
     var body: some View {
         Section("Image") {
             Toggle("Border", isOn: Binding(get: { image.border }, set: { v in update { $0.border = v } }))
@@ -229,17 +230,7 @@ struct ImageInspector: View {
             let percent = actual.map { Int((image.frame.width / max($0.width, 1) * 100).rounded()) }
             LabeledContent("Shown at", value: percent.map { "\($0)% (\(Int(image.frame.width)) × \(Int(image.frame.height)) points)" }
                            ?? "\(Int(image.frame.width)) × \(Int(image.frame.height)) points")
-            HStack {
-                Button("Smaller") { resize(by: 0.8) }
-                    .help("Show this image 20% smaller")
-                Button("Larger") { resize(by: 1.25) }
-                    .help("Show this image 25% larger")
-                if let actual, percent != 100 {
-                    Button("Actual Size") { resize(by: actual.width / max(image.frame.width, 1)) }
-                        .help("Show the screenshot at the size it was captured")
-                }
-            }
-            Text("Changes how big this image appears on the canvas and in exports, for example to fit two side by side. You can also drag a corner handle of the selected image. Annotations on it keep their places on the picture. The screenshot itself keeps its full resolution.")
+            Text("Drag a corner handle of the selected image to change how big it appears on the canvas and in exports. Annotations on it keep their places on the picture, and the screenshot keeps its full resolution.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         if (editor.currentStep?.canvas.images.count ?? 0) > 1 {

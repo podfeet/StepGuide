@@ -404,7 +404,6 @@ struct StepEditorView: View {
             .background(RoundedRectangle(cornerRadius: 10).strokeBorder(.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [6, 4])))
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                FormatBar(editor: editor)
                 CanvasView(step: step, editor: editor, availableWidth: max(200, width))
                 HStack(spacing: 14) {
                     Button { editor.capture(.interactive, intent: .addImage) } label: { Label("Add Image", systemImage: "plus.viewfinder") }

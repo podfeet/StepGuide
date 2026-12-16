@@ -1,0 +1,79 @@
+import SwiftUI
+
+/// In the inspector while a drawing tool is chosen and nothing is selected: the style the next
+/// annotation of that kind will be drawn with. Changes are saved as that kind's default.
+struct NewAnnotationStyleSection: View {
+    let kind: AnnotationKind
+    private var presets: PresetStore { PresetStore.shared }
+
+    private func style<T>(_ kp: WritableKeyPath<AnnotationStyle, T>) -> Binding<T> {
+        Binding(
+            get: { presets.style(for: kind)[keyPath: kp] },
+            set: { v in
+                var d = presets.style(for: kind)
+                d[keyPath: kp] = v
+                presets.setDefault(d, for: kind)
+            })
+    }
+
+    private func color(_ kp: WritableKeyPath<AnnotationStyle, RGBA>) -> Binding<Color> {
+        let b = style(kp)
+        return Binding(get: { b.wrappedValue.color }, set: { b.wrappedValue = RGBA($0) })
+    }
+
+    var body: some View {
+        Section {
+            switch kind {
+            case .arrow:
+                ColorPicker("Color", selection: color(\.stroke), supportsOpacity: false)
+                LabeledSlider(title: "Thickness", value: style(\.lineWidth), range: 1...24)
+                LabeledSlider(title: "Head size", value: style(\.size), range: 6...60)
+                Picker("Heads", selection: style(\.arrowHeads)) {
+                    ForEach(ArrowHeads.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                shadowControls
+            case .rectangle, .ellipse:
+                ColorPicker("Border", selection: color(\.stroke), supportsOpacity: true)
+                LabeledSlider(title: "Thickness", value: style(\.lineWidth), range: 0...20)
+                if kind == .rectangle { LabeledSlider(title: "Corner radius", value: style(\.cornerRadius), range: 0...40) }
+                Toggle("Fill", isOn: style(\.filled))
+                if style(\.filled).wrappedValue {
+                    ColorPicker("Fill color", selection: color(\.fill), supportsOpacity: true)
+                }
+                shadowControls
+            case .highlight:
+                ColorPicker("Color", selection: color(\.fill), supportsOpacity: true)
+            case .text:
+                ColorPicker("Text color", selection: color(\.textColor), supportsOpacity: false)
+                LabeledSlider(title: "Font size", value: style(\.fontSize), range: 9...48)
+                Toggle("Background", isOn: style(\.filled))
+                if style(\.filled).wrappedValue {
+                    ColorPicker("Background color", selection: color(\.fill), supportsOpacity: true)
+                }
+                shadowControls
+            case .counter:
+                ColorPicker("Fill", selection: color(\.fill), supportsOpacity: false)
+                ColorPicker("Number", selection: color(\.textColor), supportsOpacity: false)
+                LabeledSlider(title: "Size", value: style(\.size), range: 8...48)
+                shadowControls
+            case .blur:
+                LabeledSlider(title: "Block size", value: style(\.size), range: 4...40)
+            }
+        } header: {
+            Label("New \(kind.displayName)", systemImage: kind.symbol)
+        } footer: {
+            Text("The next \(kind.displayName.lowercased()) you draw uses this style. Select an annotation to change it instead.")
+        }
+    }
+
+    @ViewBuilder
+    private var shadowControls: some View {
+        Toggle("Shadow", isOn: style(\.shadow))
+        if style(\.shadow).wrappedValue {
+            LabeledSlider(title: "Shadow size", value: style(\.shadowSize), range: 1...20)
+            Picker("Shadow direction", selection: style(\.shadowDirection)) {
+                ForEach(ShadowDirection.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+        }
+    }
+}
