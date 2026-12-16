@@ -11,5 +11,13 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/StepGuide"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-codesign --force --sign - "$APP" >/dev/null
-echo "Built $APP"
+# Sign with a certificate that stays the same between builds, so macOS keeps the app's
+# Screen Recording permission. Ad hoc signing (the fallback) changes with every build.
+IDENTITY="${STEPGUIDE_SIGN_IDENTITY:-StepGuide Local Signing}"
+if security find-identity -p codesigning | grep -q "\"$IDENTITY\""; then
+  codesign --force --sign "$IDENTITY" "$APP" >/dev/null
+  echo "Built $APP (signed with \"$IDENTITY\")"
+else
+  codesign --force --sign - "$APP" >/dev/null
+  echo "Built $APP (signed ad hoc: Screen Recording permission resets after each build)"
+fi

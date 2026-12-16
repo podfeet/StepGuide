@@ -16,7 +16,12 @@ open build/StepGuide.app
 ```
 
 The first capture asks for Screen Recording permission (System Settings ▸ Privacy & Security).
-Because the build is signed ad hoc, macOS may ask again after a rebuild.
+
+macOS ties that permission to the app's signature. The build script signs with a code-signing
+certificate named "StepGuide Local Signing" from the login keychain when there is one (set
+`STEPGUIDE_SIGN_IDENTITY` to use another, such as a Developer ID), so the permission survives
+rebuilds. Without one it signs ad hoc, and the permission has to be switched off and on again
+after every build.
 
 ## What works in this first version
 
