@@ -23,6 +23,21 @@ certificate named "StepGuide Local Signing" from the login keychain when there i
 rebuilds. Without one it signs ad hoc, and the permission has to be switched off and on again
 after every build.
 
+### Setting up another Mac
+
+Clone the repository, then run these once on that Mac (each Mac makes its own certificate;
+the private key never goes into git):
+
+```bash
+scripts/make-signing-cert.sh
+```
+
+```bash
+scripts/build-app.sh
+```
+
+The first capture there asks for Screen Recording permission.
+
 ## What works in this first version
 
 - Guides saved as `.stepguide` packages (JSON plus the original PNGs), with autosave and undo.
