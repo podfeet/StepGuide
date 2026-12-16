@@ -197,7 +197,7 @@ final class EditorState {
             guard currentStep != nil else { addStep(image: shot); return }
             let bottom = currentStep!.canvas.images.map(\.frame.maxY).max().map { $0 + 20 } ?? 0
             guard let placed = storeImage(shot.data, at: CGPoint(x: 0, y: bottom)) else { return }
-            updateStep { $0.canvas.images.append(placed); $0.canvas.growToFit() }
+            updateStep { $0.canvas.images.append(placed); $0.canvas.fitContent() }
             selectedImageID = placed.id
             announce("Image added")
             if let id = currentStep?.id { autoDraftAltText(stepID: id) }

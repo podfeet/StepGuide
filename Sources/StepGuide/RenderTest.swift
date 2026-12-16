@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import SwiftUI
 
 /// Loads a guide from disk and writes every export format, without showing any UI.
 @MainActor
@@ -37,5 +38,30 @@ enum RenderTest {
             print("FAILED:", error)
             exit(1)
         }
+    }
+
+    /// Draws a shadowed text annotation the three ways the app does (exported image, PDF and
+    /// the on-screen SwiftUI canvas) so the shadow direction can be compared.
+    static func shadowTest(output: URL) {
+        var step = Step()
+        step.canvas.size = CGSize(width: 240, height: 120)
+        var style = AnnotationStyle.builtInDefault(for: .text)
+        style.shadow = true; style.shadowSize = 8
+        var a = Annotation(kind: .text, start: CGPoint(x: 60, y: 40), end: .zero, style: style)
+        a.text = "Shadow"
+        step.canvas.annotations = [a]
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let r = CanvasRenderer(step: step, images: [:])
+        try? r.pngData()?.write(to: output.appendingPathComponent("shadow-image.png"))
+        var doc = GuideDocument(); doc.guide.steps = [step]
+        try? Exporter.pdf(doc).write(to: output.appendingPathComponent("shadow.pdf"))
+        let view = Canvas { ctx, _ in ctx.withCGContext { r.draw(in: $0) } }
+            .frame(width: 240, height: 120)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        if let cg = renderer.cgImage, let png = ImageStore.pngData(cg, dpi: 144) {
+            try? png.write(to: output.appendingPathComponent("shadow-screen.png"))
+        }
+        print("OK")
     }
 }

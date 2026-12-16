@@ -36,6 +36,17 @@ struct FormatBar: View {
 
     var body: some View {
         // Always present, so selecting something doesn't shift the canvas under the pointer.
+        // Scrolls sideways when a narrow window can't fit every control.
+        ScrollView(.horizontal, showsIndicators: false) { bar }
+            .controlSize(.small)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(target.map { $0.annotation == nil ? "Style for new \($0.kind.displayName)" : "\($0.kind.displayName) style" } ?? "Style")
+    }
+
+    private var bar: some View {
         HStack(spacing: 14) {
             if let t = target {
                 Label(t.annotation == nil ? "New \(t.kind.displayName)" : t.kind.displayName, systemImage: t.kind.symbol)
@@ -50,22 +61,16 @@ struct FormatBar: View {
                       systemImage: "crop")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .fixedSize()
             } else {
                 Text("Choose a tool or select an annotation to change its color, size and style.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .fixedSize()
             }
             Spacer(minLength: 0)
         }
         .frame(minHeight: 24)
-        .controlSize(.small)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(target.map { $0.annotation == nil ? "Style for new \($0.kind.displayName)" : "\($0.kind.displayName) style" } ?? "Style")
     }
 
     @ViewBuilder
@@ -79,6 +84,7 @@ struct FormatBar: View {
                 ForEach(ArrowHeads.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
             .fixedSize()
+            shadowControls
         case .rectangle, .ellipse:
             ColorPicker("Border", selection: color(\.stroke), supportsOpacity: true)
             slider("Thickness", style(\.lineWidth), 0...20)
@@ -87,6 +93,7 @@ struct FormatBar: View {
                 ColorPicker("Fill color", selection: color(\.fill), supportsOpacity: true).labelsHidden()
                     .accessibilityLabel("Fill color")
             }
+            shadowControls
         case .highlight:
             ColorPicker("Color", selection: color(\.fill), supportsOpacity: true)
         case .text:
@@ -97,11 +104,27 @@ struct FormatBar: View {
                 ColorPicker("Background color", selection: color(\.fill), supportsOpacity: true).labelsHidden()
                     .accessibilityLabel("Background color")
             }
+            shadowControls
         case .counter:
             ColorPicker("Color", selection: color(\.fill), supportsOpacity: false)
             slider("Size", style(\.size), 8...48)
+            shadowControls
         case .blur:
             slider("Amount", style(\.size), 4...40)
+        }
+    }
+
+    @ViewBuilder
+    private var shadowControls: some View {
+        Toggle("Shadow", isOn: style(\.shadow))
+        if style(\.shadow).wrappedValue {
+            slider("Shadow size", style(\.shadowSize), 1...20)
+            Picker("Shadow direction", selection: style(\.shadowDirection)) {
+                ForEach(ShadowDirection.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityLabel("Shadow direction")
         }
     }
 

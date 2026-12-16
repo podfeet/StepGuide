@@ -96,6 +96,12 @@ struct AnnotationInspector: View {
                     ForEach(ArrowHeads.allCases, id: \.self) { Text($0.displayName).tag($0) }
                 }
                 Toggle("Shadow", isOn: binding(\.style.shadow))
+                if a.style.shadow {
+                    LabeledSlider(title: "Shadow size", value: binding(\.style.shadowSize), range: 1...20)
+                    Picker("Shadow direction", selection: binding(\.style.shadowDirection)) {
+                        ForEach(ShadowDirection.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
+                }
             case .rectangle, .ellipse:
                 ColorPicker("Border", selection: colorBinding({ binding(\.style.stroke).wrappedValue }, { binding(\.style.stroke).wrappedValue = $0 }), supportsOpacity: true)
                 LabeledSlider(title: "Thickness", value: binding(\.style.lineWidth), range: 0...20)
@@ -105,6 +111,12 @@ struct AnnotationInspector: View {
                     ColorPicker("Fill color", selection: colorBinding({ binding(\.style.fill).wrappedValue }, { binding(\.style.fill).wrappedValue = $0 }), supportsOpacity: true)
                 }
                 Toggle("Shadow", isOn: binding(\.style.shadow))
+                if a.style.shadow {
+                    LabeledSlider(title: "Shadow size", value: binding(\.style.shadowSize), range: 1...20)
+                    Picker("Shadow direction", selection: binding(\.style.shadowDirection)) {
+                        ForEach(ShadowDirection.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
+                }
             case .highlight:
                 ColorPicker("Color", selection: colorBinding({ binding(\.style.fill).wrappedValue }, { binding(\.style.fill).wrappedValue = $0 }), supportsOpacity: true)
             case .text:
@@ -116,6 +128,12 @@ struct AnnotationInspector: View {
                     LabeledSlider(title: "Corner radius", value: binding(\.style.cornerRadius), range: 0...24)
                 }
                 Toggle("Shadow", isOn: binding(\.style.shadow))
+                if a.style.shadow {
+                    LabeledSlider(title: "Shadow size", value: binding(\.style.shadowSize), range: 1...20)
+                    Picker("Shadow direction", selection: binding(\.style.shadowDirection)) {
+                        ForEach(ShadowDirection.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
+                }
             case .counter:
                 ColorPicker("Fill", selection: colorBinding({ binding(\.style.fill).wrappedValue }, { binding(\.style.fill).wrappedValue = $0 }))
                 ColorPicker("Number", selection: colorBinding({ binding(\.style.textColor).wrappedValue }, { binding(\.style.textColor).wrappedValue = $0 }))
@@ -124,6 +142,12 @@ struct AnnotationInspector: View {
                 LabeledSlider(title: "Size", value: binding(\.style.size), range: 8...48)
                 LabeledSlider(title: "Font size", value: binding(\.style.fontSize), range: 8...48)
                 Toggle("Shadow", isOn: binding(\.style.shadow))
+                if a.style.shadow {
+                    LabeledSlider(title: "Shadow size", value: binding(\.style.shadowSize), range: 1...20)
+                    Picker("Shadow direction", selection: binding(\.style.shadowDirection)) {
+                        ForEach(ShadowDirection.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
+                }
             case .blur:
                 LabeledSlider(title: "Block size", value: binding(\.style.size), range: 4...40)
             }
@@ -176,7 +200,7 @@ struct ImageInspector: View {
         let id = image.id
         editor.updateStep { s in
             if let i = s.canvas.images.firstIndex(where: { $0.id == id }) { body(&s.canvas.images[i]) }
-            s.canvas.fitToContent()
+            s.canvas.fitContent()
         }
     }
 
@@ -261,24 +285,13 @@ struct StepInspector: View {
                 LabeledContent("Size", value: "\(Int(step.canvas.size.width)) × \(Int(step.canvas.size.height))")
                 HStack {
                     Button("Add Margin") {
-                        editor.updateStep { s in
-                            let m: CGFloat = 40
-                            for i in s.canvas.images.indices { s.canvas.images[i].frame = s.canvas.images[i].frame.offsetBy(dx: m, dy: m) }
-                            for i in s.canvas.annotations.indices { s.canvas.annotations[i].offset(by: CGSize(width: m, height: m)) }
-                            s.canvas.size = CGSize(width: s.canvas.size.width + m * 2, height: s.canvas.size.height + m * 2)
-                        }
+                        editor.updateStep { s in s.canvas.margin += 40; s.canvas.fitContent() }
                     }
-                    .help("Add room around the image for callouts")
+                    .help("Add 40 points of room around the images for callouts")
                     Button("Fit to Content") {
-                        editor.updateStep { s in
-                            let r = s.canvas.contentBounds
-                            guard !r.isNull else { return }
-                            let d = CGSize(width: -max(0, r.minX), height: -max(0, r.minY))
-                            for i in s.canvas.images.indices { s.canvas.images[i].frame = s.canvas.images[i].frame.offsetBy(dx: d.width, dy: d.height) }
-                            for i in s.canvas.annotations.indices { s.canvas.annotations[i].offset(by: d) }
-                            s.canvas.fitToContent()
-                        }
+                        editor.updateStep { s in s.canvas.margin = 0; s.canvas.fitContent() }
                     }
+                    .help("Remove the margin so the canvas hugs the images and annotations")
                 }
             }
         }

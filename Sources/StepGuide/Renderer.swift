@@ -184,7 +184,7 @@ struct CanvasRenderer {
         for img in canvas.images {
             guard let cg = ImageStore.cgImage(id: img.imageID, data: images[img.imageID]) else { continue }
             ctx.saveGState()
-            if img.shadow { ctx.setShadow(offset: CGSize(width: 0, height: -3), blur: 10, color: CGColor(gray: 0, alpha: 0.45)) }
+            if img.shadow { Self.setShadow(ctx, size: 8, direction: .lowerRight, alpha: 0.45) }
             Self.drawImage(cg, in: img.frame, ctx: ctx)
             ctx.restoreGState()
             if img.border {
@@ -199,7 +199,7 @@ struct CanvasRenderer {
         var counter = 0
         for a in canvas.annotations where a.kind != .blur {
             ctx.saveGState()
-            if a.style.shadow { ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 5, color: CGColor(gray: 0, alpha: 0.5)) }
+            if a.style.shadow { Self.setShadow(ctx, size: a.style.shadowSize, direction: a.style.shadowDirection, alpha: 0.5) }
             switch a.kind {
             case .arrow: drawArrow(a, ctx: ctx)
             case .rectangle: drawBox(a, ctx: ctx, ellipse: false)
@@ -217,6 +217,18 @@ struct CanvasRenderer {
             ctx.restoreGState()
         }
         ctx.restoreGState()
+    }
+
+    /// Core Graphics measures shadow offsets and blur in device space, which ignores the flip
+    /// and zoom applied for drawing. Map the canvas-space offset through the current transform
+    /// so the shadow falls the same way on screen, in images and in PDFs.
+    static func setShadow(_ ctx: CGContext, size: Double, direction: ShadowDirection, alpha: CGFloat) {
+        let m = ctx.ctm
+        let v = direction.vector
+        let dist = CGFloat(size) * 0.75
+        let off = CGSize(width: (m.a * v.width + m.c * v.height) * dist, height: (m.b * v.width + m.d * v.height) * dist)
+        let scale = sqrt(abs(m.a * m.d - m.b * m.c))
+        ctx.setShadow(offset: off, blur: CGFloat(size) * 1.25 * scale, color: CGColor(gray: 0, alpha: alpha))
     }
 
     static func drawImage(_ img: CGImage, in r: CGRect, ctx: CGContext) {

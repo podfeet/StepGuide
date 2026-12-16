@@ -351,8 +351,8 @@ struct CanvasView: View {
         default:
             break
         }
-        // Dragging something past the edge makes the canvas bigger.
-        c.growToFit()
+        // The canvas grows or shrinks to fit what was moved.
+        c.fitContent()
         if c != step.canvas { editor.updateStep { $0.canvas = c } }
     }
 }

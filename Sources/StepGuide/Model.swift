@@ -95,6 +95,28 @@ enum ArrowHeads: String, Codable, CaseIterable {
     }
 }
 
+/// Where a shadow falls. Light from the upper left (lower right) is the usual convention.
+enum ShadowDirection: String, Codable, CaseIterable {
+    case lowerRight, below, lowerLeft, around
+    var displayName: String {
+        switch self {
+        case .lowerRight: "Lower right"
+        case .below: "Below"
+        case .lowerLeft: "Lower left"
+        case .around: "All around"
+        }
+    }
+    /// Unit offset in canvas coordinates (y down).
+    var vector: CGSize {
+        switch self {
+        case .lowerRight: CGSize(width: 0.7, height: 0.7)
+        case .below: CGSize(width: 0, height: 1)
+        case .lowerLeft: CGSize(width: -0.7, height: 0.7)
+        case .around: .zero
+        }
+    }
+}
+
 struct AnnotationStyle: Codable, Hashable {
     var stroke: RGBA = .red
     var fill: RGBA = .white
@@ -107,6 +129,12 @@ struct AnnotationStyle: Codable, Hashable {
     /// Counter radius, or arrow head length.
     var size: Double = 16
     var arrowHeads: ArrowHeads = .end
+    // Optional in the file so guides saved before these existed still open.
+    var shadowSizeValue: Double?
+    var shadowDirectionValue: ShadowDirection?
+    /// How far the shadow falls and how soft it is.
+    var shadowSize: Double { get { shadowSizeValue ?? 4 } set { shadowSizeValue = newValue } }
+    var shadowDirection: ShadowDirection { get { shadowDirectionValue ?? .lowerRight } set { shadowDirectionValue = newValue } }
 
     static func builtInDefault(for kind: AnnotationKind) -> AnnotationStyle {
         var s = AnnotationStyle()
@@ -164,6 +192,9 @@ struct StepCanvas: Codable, Hashable {
     var background: RGBA = .white
     var images: [PlacedImage] = []
     var annotations: [Annotation] = []
+    /// Room kept around the content when the canvas fits itself to it ("Add Margin").
+    var marginValue: Double?
+    var margin: CGFloat { get { CGFloat(marginValue ?? 0) } set { marginValue = newValue == 0 ? nil : Double(newValue) } }
 
     var isEmpty: Bool { images.isEmpty && annotations.isEmpty }
 
@@ -181,18 +212,18 @@ struct StepCanvas: Codable, Hashable {
         size = CGSize(width: ceil(r.maxX + padding), height: ceil(r.maxY + padding))
     }
 
-    /// Moves everything right/down if anything sits above or left of the canvas, and makes
-    /// the canvas big enough to show it all. Never shrinks it.
-    mutating func growToFit() {
+    /// Makes the canvas exactly fit its images and annotations plus the margin, moving the
+    /// content so it starts at the margin. Grows when something is dragged past the edge and
+    /// shrinks when images are moved closer together.
+    mutating func fitContent() {
         let r = contentBounds
         guard !r.isNull else { return }
-        let d = CGSize(width: max(0, -r.minX), height: max(0, -r.minY))
-        if d.width > 0 || d.height > 0 {
+        let d = CGSize(width: margin - r.minX, height: margin - r.minY)
+        if d != .zero {
             for i in images.indices { images[i].frame = images[i].frame.offsetBy(dx: d.width, dy: d.height) }
             for i in annotations.indices { annotations[i].offset(by: d) }
         }
-        size = CGSize(width: ceil(max(size.width + d.width, r.maxX + d.width)),
-                      height: ceil(max(size.height + d.height, r.maxY + d.height)))
+        size = CGSize(width: ceil(r.width + margin * 2), height: ceil(r.height + margin * 2))
     }
 
     /// Annotations that sit on an image (their center is over it, and it's the topmost image
@@ -221,9 +252,7 @@ struct StepCanvas: Codable, Hashable {
             }
             pos += (how == .sideBySide ? f.width : f.height) + gap
         }
-        let r = contentBounds
-        size = CGSize(width: ceil(r.maxX), height: ceil(r.maxY))
-        growToFit()
+        fitContent()
     }
 
     func counterIndex(of id: UUID) -> Int? {

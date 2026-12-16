@@ -9,6 +9,10 @@ struct StepGuideApp: App {
         // Headless check used during development:
         //   StepGuide --render-test <guide.stepguide> <output folder>
         let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--shadow-test"), args.count > i + 1 {
+            MainActor.assumeIsolated { RenderTest.shadowTest(output: URL(fileURLWithPath: args[i + 1])) }
+            exit(0)
+        }
         if let i = args.firstIndex(of: "--render-test"), args.count > i + 2 {
             RenderTest.run(document: URL(fileURLWithPath: args[i + 1]), output: URL(fileURLWithPath: args[i + 2]))
             exit(0)
