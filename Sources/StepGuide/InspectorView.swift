@@ -17,6 +17,14 @@ struct InspectorView: View {
                         .foregroundStyle(.secondary)
                 } header: { Text("Crop") }
             }
+            if editor.currentStep != nil, editor.selectedAnnotation != nil || editor.selectedImageID != nil {
+                Section {
+                    Button { editor.clearCanvasSelection() } label: {
+                        Label("Back to Step Settings", systemImage: "chevron.backward")
+                    }
+                    .help("Deselect, and show this step's settings. Esc on the canvas, or clicking the step in the list, does the same.")
+                }
+            }
             if let a = editor.selectedAnnotation {
                 AnnotationInspector(annotation: a, editor: editor)
             } else if let step = editor.currentStep, let img = step.canvas.images.first(where: { $0.id == editor.selectedImageID }) {

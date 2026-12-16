@@ -103,6 +103,13 @@ final class EditorState {
         if s != doc.guide.steps[i] { document.wrappedValue.guide.steps[i] = s }
     }
 
+    /// Deselects the image or annotation, so the inspector shows the step's settings again.
+    func clearCanvasSelection() {
+        editingTextID = nil
+        selectedAnnotationID = nil
+        selectedImageID = nil
+    }
+
     func select(step id: UUID?) {
         editingTextID = nil
         selectedStepID = id
