@@ -34,12 +34,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct AppCommands: Commands {
     @FocusedValue(\.editor) private var editor
+    @AppStorage("hotKeyCharacter") private var hotKeyCharacter = "4"   // Redraws the menu when the shortcut changes.
+    private var hotKey: HotKey { _ = hotKeyCharacter; return HotKey.current }
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
             Divider()
             Button("Capture New Step") { editor?.capture(.interactive, intent: .newStep) }
-                .keyboardShortcut("8", modifiers: [.command, .shift])
+                .keyboardShortcut(KeyEquivalent(Character(hotKey.character)), modifiers: hotKey.eventModifiers)
                 .disabled(editor == nil)
             Button("Capture Full Screen") { editor?.capture(.fullScreen, intent: .newStep) }
                 .keyboardShortcut("9", modifiers: [.command, .shift])
@@ -128,8 +130,10 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Capture") {
-                Toggle("Capture with ⌘⇧8 from any app", isOn: $hotKey)
+                Toggle("Capture from any app with the shortcut", isOn: $hotKey)
                     .onChange(of: hotKey) { HotKeyCenter.shared.register() }
+                HotKeyRecorder()
+                    .disabled(!hotKey)
                 Toggle("Hide this app while capturing", isOn: $hide)
                 Toggle("Include the pointer in full-screen and delayed captures", isOn: $cursor)
                 Toggle("Draft alt text for new screenshots", isOn: $autoAltText)

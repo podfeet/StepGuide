@@ -54,7 +54,7 @@ struct DocumentView: View {
             } primaryAction: {
                 editor.capture(.interactive, intent: .newStep)
             }
-            .help("Capture a screenshot as a new step (⌘⇧8). Click and hold for more options.")
+            .help("Capture a screenshot as a new step (\(HotKey.current.display)). Click and hold for more options.")
 
             Picker(selection: $editor.captureDelay) {
                 ForEach([0, 2, 4, 6, 8], id: \.self) { s in
@@ -171,7 +171,7 @@ struct StepSidebar: View {
                         .accessibilityHidden(true)
                     Text("No Steps Yet")
                         .font(.headline)
-                    Text("Press ⌘⇧8 in any app to capture a screenshot as a step.")
+                    Text("Press \(HotKey.current.display) in any app to capture a screenshot as a step.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

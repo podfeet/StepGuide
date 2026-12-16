@@ -318,16 +318,19 @@ struct CountdownView: View {
     }
 }
 
-// MARK: - Global hotkey (⌘⇧8 by default, as in Clarify 2)
+// MARK: - Global hotkey (see HotKey.swift; ⌘⇧4 by default)
 
 final class HotKeyCenter {
     static let shared = HotKeyCenter()
     private var ref: EventHotKeyRef?
     private var handlerInstalled = false
     var onPress: (() -> Void)?
+    /// Why the shortcut isn't working, if it isn't; shown in Settings.
+    private(set) var status: String?
 
     func register() {
         unregister()
+        status = nil
         guard UserDefaults.standard.object(forKey: "globalHotKeyEnabled") as? Bool ?? true else { return }
         if !handlerInstalled {
             var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -337,13 +340,41 @@ final class HotKeyCenter {
             }, 1, &spec, nil, nil)
             handlerInstalled = true
         }
-        let id = EventHotKeyID(signature: OSType(0x434C_5246), id: 1)
-        RegisterEventHotKey(UInt32(kVK_ANSI_8), UInt32(cmdKey | shiftKey), id, GetApplicationEventTarget(), 0, &ref)
+        let key = HotKey.current
+        let id = EventHotKeyID(signature: OSType(0x5354_4744), id: 1)
+        let err = RegisterEventHotKey(key.keyCode, key.modifiers, id, GetApplicationEventTarget(), 0, &ref)
+        if err != noErr {
+            ref = nil
+            status = err == OSStatus(eventHotKeyExistsErr)
+                ? "Another app already uses \(key.display). Choose a different shortcut."
+                : "\(key.display) couldn't be registered (error \(err)). Choose a different shortcut."
+        } else if Self.systemUses(key) {
+            status = "macOS uses \(key.display) for its own screenshots. Turn that off in System Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ Screenshots, or choose a different shortcut."
+        }
     }
 
     func unregister() {
         if let ref { UnregisterEventHotKey(ref) }
         ref = nil
+    }
+
+    /// Whether one of macOS's screenshot shortcuts (⌘⇧3, ⌘⇧4, ⌘⇧5 and their ⌃ variants) is
+    /// switched on with this key.
+    static func systemUses(_ key: HotKey) -> Bool {
+        guard let all = UserDefaults(suiteName: "com.apple.symbolichotkeys")?
+            .dictionary(forKey: "AppleSymbolicHotKeys") else { return false }
+        // Carbon flags → the Cocoa flags stored in that plist.
+        var cocoa = 0
+        if key.modifiers & UInt32(cmdKey) != 0 { cocoa |= 1 << 20 }
+        if key.modifiers & UInt32(shiftKey) != 0 { cocoa |= 1 << 17 }
+        if key.modifiers & UInt32(optionKey) != 0 { cocoa |= 1 << 19 }
+        if key.modifiers & UInt32(controlKey) != 0 { cocoa |= 1 << 18 }
+        for id in ["28", "29", "30", "31", "184"] {
+            guard let entry = all[id] as? [String: Any], entry["enabled"] as? Bool == true,
+                  let params = (entry["value"] as? [String: Any])?["parameters"] as? [Int], params.count == 3 else { continue }
+            if params[1] == Int(key.keyCode) && params[2] == cocoa { return true }
+        }
+        return false
     }
 }
 
