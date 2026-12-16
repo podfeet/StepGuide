@@ -185,14 +185,22 @@ enum CaptureService {
             if !CGPreflightScreenCaptureAccess() { showPermissionAlert(); return nil }
         }
         let wasActive = NSApp.isActive
-        if wasActive && hideDuringCapture {
-            NSApp.hide(nil)
+        // Take StepGuide's windows off screen explicitly, as well as hiding the app: the
+        // countdown panel of a timed capture would otherwise bring a hidden app back.
+        var hiddenWindows: [NSWindow] = []
+        let keyWindow = NSApp.keyWindow
+        if hideDuringCapture {
+            hiddenWindows = NSApp.windows.filter(\.isVisible)
+            hiddenWindows.forEach { $0.orderOut(nil) }
+            if wasActive { NSApp.hide(nil) }
             try? await Task.sleep(for: .milliseconds(350))
         }
         defer {
+            hiddenWindows.forEach { $0.orderFront(nil) }
             if wasActive {
                 NSApp.unhide(nil)
                 NSApp.activate()
+                keyWindow?.makeKeyAndOrderFront(nil)
             }
         }
         if delay > 0 { await Countdown.run(seconds: delay) }
