@@ -43,7 +43,8 @@ struct DocumentView: View {
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .navigation) {
             Menu {
-                Button("Capture Window or Area") { editor.capture(.interactive, intent: .newStep) }
+                Button("Capture Area") { editor.capture(.area, intent: .newStep) }
+                Button("Capture Window") { editor.capture(.window, intent: .newStep) }
                 Button("Capture Full Screen") { editor.capture(.fullScreen, intent: .newStep) }
                 Divider()
                 Button("New Step from Clipboard") { editor.pasteImage() }
@@ -54,7 +55,7 @@ struct DocumentView: View {
             } primaryAction: {
                 editor.capture(.interactive, intent: .newStep)
             }
-            .help("Capture a screenshot as a new step (\(HotKey.current.display)). Click and hold for more options.")
+            .help("Capture a screenshot as a new step (\(HotKey.current.display)). Drag out an area, or press Space and click a window. Click and hold for more options.")
 
             Picker(selection: $editor.captureDelay) {
                 ForEach([0, 2, 4, 6, 8], id: \.self) { s in

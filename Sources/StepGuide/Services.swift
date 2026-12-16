@@ -170,12 +170,15 @@ struct CapturedImage {
     var title: String?
 }
 
-enum CaptureMode { case interactive, fullScreen }
+/// interactive starts in the mode chosen in Settings (area by default, like macOS's ⌘⇧4);
+/// Space switches between area and window while choosing.
+enum CaptureMode { case interactive, area, window, fullScreen }
 
 @MainActor
 enum CaptureService {
     static var hideDuringCapture: Bool { UserDefaults.standard.object(forKey: "hideDuringCapture") as? Bool ?? true }
     static var includeCursor: Bool { UserDefaults.standard.bool(forKey: "includeCursor") }
+    static var startInWindowMode: Bool { UserDefaults.standard.bool(forKey: "captureStartsInWindowMode") }
 
     static func capture(mode: CaptureMode, delay: Int) async -> CapturedImage? {
         // macOS ties Screen Recording permission to the app's code signature. Without it,
@@ -210,17 +213,21 @@ enum CaptureService {
         // With a delay, the screen is captured as is (so open menus stay open); crop it afterwards.
         var args = ["-x"]
         switch mode {
-        case .interactive where delay == 0: args += ["-i", "-W", "-o"]
+        case .interactive where delay == 0:
+            args += startInWindowMode ? ["-i", "-W", "-o"] : ["-i", "-o"]
+        case .area where delay == 0: args += ["-i", "-o"]
+        case .window where delay == 0: args += ["-i", "-W", "-o"]
         default: args += ["-m"]
         }
-        if includeCursor && !(mode == .interactive && delay == 0) { args.append("-C") }
+        let chooses = mode != .fullScreen && delay == 0
+        if includeCursor && !chooses { args.append("-C") }
         args.append(url.path)
         await run("/usr/sbin/screencapture", args)
         defer { try? FileManager.default.removeItem(at: url) }
         guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
         // In window/area mode the capture ends with a click, so the pointer is over the window
         // that was picked. That beats the front app, which may be StepGuide itself.
-        let picked = mode == .interactive && delay == 0 ? windowTitle(at: NSEvent.mouseLocation) : nil
+        let picked = chooses ? windowTitle(at: NSEvent.mouseLocation) : nil
         return CapturedImage(data: data, title: picked ?? frontTitle)
     }
 

@@ -41,8 +41,9 @@ The first capture there asks for Screen Recording permission.
 ## What works
 
 - Guides saved as `.stepguide` packages (JSON plus the original PNGs), with autosave and undo.
-- Capture: ⌘⇧4 from any app adds a step, titled after the captured window (Space switches
-  window/area, as in the system screenshot tool). The shortcut can be changed in Settings; using
+- Capture: ⌘⇧4 from any app adds a step, titled after the captured window. Like macOS's own ⌘⇧4
+  it starts by dragging out an area, and Space switches to clicking a window (Settings can make
+  window the starting mode). The shortcut can be changed in Settings; using
   ⌘⇧4 means turning off macOS's own ⌘⇧4 in Keyboard Shortcuts ▸ Screenshots. A 0–8 second delay
   with a spoken countdown takes the whole screen so open menus stay visible; crop afterwards.
   StepGuide's windows stay out of every capture. Replace image, add image to a step, paste, or

@@ -137,6 +137,7 @@ struct SettingsView: View {
     @AppStorage("globalHotKeyEnabled") private var hotKey = true
     @AppStorage("hideDuringCapture") private var hide = true
     @AppStorage("includeCursor") private var cursor = false
+    @AppStorage("captureStartsInWindowMode") private var startInWindow = false
     @AppStorage("editorFontSize") private var fontSize = 14.0
     @AppStorage("autoAltText") private var autoAltText = true
 
@@ -147,6 +148,12 @@ struct SettingsView: View {
                     .onChange(of: hotKey) { HotKeyCenter.shared.register() }
                 HotKeyRecorder()
                     .disabled(!hotKey)
+                Picker("Captures start by choosing", selection: $startInWindow) {
+                    Text("An area (drag)").tag(false)
+                    Text("A window (click)").tag(true)
+                }
+                Text("While choosing, press Space to switch between area and window, as in macOS's own screenshots.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Toggle("Hide this app while capturing", isOn: $hide)
                 Toggle("Include the pointer in full-screen and delayed captures", isOn: $cursor)
                 Toggle("Draft alt text for new screenshots", isOn: $autoAltText)
