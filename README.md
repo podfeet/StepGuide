@@ -38,20 +38,28 @@ scripts/build-app.sh
 
 The first capture there asks for Screen Recording permission.
 
-## What works in this first version
+## What works
 
 - Guides saved as `.stepguide` packages (JSON plus the original PNGs), with autosave and undo.
-- Capture: ⌘⇧8 from any app adds a step (Space switches window/area, as in the system
-  screenshot tool). A 0–8 second delay with a spoken countdown takes the whole screen so open
-  menus stay visible; crop afterwards. Replace image, add image to a step, paste, or open a file.
+- Capture: ⌘⇧4 from any app adds a step, titled after the captured window (Space switches
+  window/area, as in the system screenshot tool). The shortcut can be changed in Settings; using
+  ⌘⇧4 means turning off macOS's own ⌘⇧4 in Keyboard Shortcuts ▸ Screenshots. A 0–8 second delay
+  with a spoken countdown takes the whole screen so open menus stay visible; crop afterwards.
+  StepGuide's windows stay out of every capture. Replace image, add image to a step, paste, or
+  open a file.
+- Several images per step: drag them anywhere (overlapping is fine; the canvas grows), arrange
+  them side by side or stacked, crop one on its own, bring to front or send to back.
 - Steps: sidebar outline with auto-numbering (1, 2, 2.1), indent ⌘] / outdent ⌘[, drag to
-  reorder, text above or below the image.
+  reorder, delete with ⌘⌫ (Edit ▸ Undo brings it back), text above or below the image.
 - Markdown text with a Markdown menu (⌘B, ⌘I, ⌘E code, ⌘K link, ⌘⇧7 numbered list) and a preview.
 - Annotations: arrow, rectangle, ellipse, highlight, text, counter, blur, crop. Counters
   renumber themselves, can start at any number, use 1/A/a styles, and pair with the step's
-  numbered list. Style presets, "use for new", and "apply to all".
+  numbered list. A format bar above the image sets color, thickness, size, arrow ends, fill
+  and blur amount; Text annotations are typed right on the image. Style presets, "use for
+  new", and "apply to all".
 - Export: PDF, a single self-contained HTML file, a Markdown folder, and the single annotated
-  image (copy or save).
+  image (copy or save). Preview PDF and Preview HTML show the result before saving. PDFs keep
+  each step's image on the same page as its text (a setting).
 
 ## VoiceOver and keyboard
 
@@ -62,8 +70,9 @@ The first capture there asks for Screen Recording permission.
   cycles annotations; arrows move (⇧ for 10 points); ⌥-arrows resize; Delete removes.
 - **Add Annotation at Text…** (⌥⌘F) places a counter, box, arrow or other annotation next to
   any text found in the screenshot, without pointing.
-- Alt text per step, a “Draft from Screenshot Text” button, and a warning on HTML and Markdown
-  export when it's missing.
+- Alt text per step, in a field under each image. New screenshots get a draft from their
+  title and the text read reliably from them (a setting); the guide's inspector drafts it for
+  every step missing it. HTML and Markdown export warn when it's missing.
 
 ## Developer check
 
