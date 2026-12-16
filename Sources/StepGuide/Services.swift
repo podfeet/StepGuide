@@ -175,6 +175,12 @@ enum CaptureService {
     static var includeCursor: Bool { UserDefaults.standard.bool(forKey: "includeCursor") }
 
     static func capture(mode: CaptureMode, delay: Int) async -> CapturedImage? {
+        // macOS ties Screen Recording permission to the app's code signature. Without it,
+        // screencapture saves nothing, so say so instead of failing silently.
+        if !CGPreflightScreenCaptureAccess() {
+            CGRequestScreenCaptureAccess()   // Shows the system prompt if macOS hasn't asked yet.
+            if !CGPreflightScreenCaptureAccess() { showPermissionAlert(); return nil }
+        }
         let wasActive = NSApp.isActive
         if wasActive && hideDuringCapture {
             NSApp.hide(nil)
@@ -202,6 +208,23 @@ enum CaptureService {
         defer { try? FileManager.default.removeItem(at: url) }
         guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
         return CapturedImage(data: data, title: title)
+    }
+
+    @MainActor
+    static func showPermissionAlert() {
+        let alert = NSAlert()
+        alert.messageText = "StepGuide needs Screen Recording permission"
+        alert.informativeText = """
+            Turn on StepGuide in System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording, \
+            then try again. If StepGuide is already on, turn it off and on again: macOS forgets the \
+            permission when a new build of the app replaces the old one.
+            """
+        alert.addButton(withTitle: "Open System Settings")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn,
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     private static func run(_ path: String, _ args: [String]) async {

@@ -63,7 +63,8 @@ struct AnnotationInspector: View {
         let kind = a.kind
         Section {
             if kind == .text {
-                TextField("Text", text: binding(\.text), axis: .vertical)
+                TextField("Text", text: binding(\.text), prompt: Text("Type the annotation's text"), axis: .vertical)
+                    .labelsHidden()
                     .lineLimit(2...6)
                     .focused($textFocused)
                     .onAppear { if editor.focusAnnotationText { textFocused = true; editor.focusAnnotationText = false } }
@@ -216,10 +217,13 @@ struct StepInspector: View {
         }
         if !step.canvas.images.isEmpty {
             Section {
-                TextField("Describe the image for people who can't see it", text: b(\.altText), axis: .vertical)
+                // In a grouped Form a TextField's title becomes a label beside the field, and this
+                // long one left the field no room. Use it as the placeholder and hide the label.
+                TextField("Alt text", text: b(\.altText), prompt: Text("Describe the image for people who can't see it"), axis: .vertical)
+                    .labelsHidden()
                     .lineLimit(3...8)
                     .accessibilityLabel("Alt text")
-                Button("Draft from Screenshot Text") { editor.draftAltText() }
+                Button(step.altText.isBlank ? "Draft from Screenshot" : "Redraft from Screenshot") { editor.draftAltText() }
             } header: {
                 Text("Alt Text")
             } footer: {
