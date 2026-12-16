@@ -28,7 +28,10 @@ struct DocumentView: View {
         .toolbar { toolbarContent }
         .sheet(isPresented: $editor.showPlaceAtText) { PlaceAtTextSheet(editor: editor) }
         .focusedSceneValue(\.editor, editor)
-        .background(WindowReader { [editor] in editor.window = $0 })
+        .background(WindowReader { [editor] w in
+            editor.window = w
+            if let w { WindowSizer.attach(w) }
+        })
         .onAppear {
             installToolKeyMonitor()
             CaptureRouter.shared.activeEditor = editor
@@ -276,7 +279,7 @@ struct StepRow: View {
         }
         .padding(.leading, CGFloat(step.level) * 16)
         .contentShape(Rectangle())
-        .help(step.isMissingAltText ? "\(step.title.isEmpty ? "Untitled step" : step.title) — this step's image has no alt text. Add it below the image, or in the inspector."
+        .help(step.isMissingAltText ? "\(step.title.isEmpty ? "Untitled step" : step.title) — this step's image has no alt text. Add it in the Alt Text field under the image."
               : (step.title.isEmpty ? "Untitled step" : step.title))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([number.map { "Step \($0)" }, step.title.isEmpty ? "Untitled" : step.title].compactMap { $0 }.joined(separator: ", "))
@@ -467,6 +470,44 @@ struct WindowReader: NSViewRepresentable {
             super.viewDidMoveToWindow()
             let w = window
             DispatchQueue.main.async { self.onChange(w) }
+        }
+    }
+}
+
+/// Opens document windows at the size the last one was resized to (or most of the screen the
+/// first time) and remembers each new size the user drags a window to.
+enum WindowSizer {
+    private static let key = "documentWindowSize"
+    private static var sized = Set<ObjectIdentifier>()
+
+    @MainActor static func attach(_ w: NSWindow) {
+        let id = ObjectIdentifier(w)
+        guard !sized.contains(id) else { return }
+        sized.insert(id)
+        guard let screen = w.screen ?? NSScreen.main else { return }
+        let visible = screen.visibleFrame
+        var size: NSSize
+        if let saved = UserDefaults.standard.string(forKey: key) {
+            size = NSSizeFromString(saved)
+        } else {
+            size = NSSize(width: visible.width * 0.85, height: visible.height * 0.9)
+        }
+        size.width = min(max(size.width, 800), visible.width)
+        size.height = min(max(size.height, 560), visible.height)
+        var frame = w.frame
+        frame.origin.y += frame.height - size.height   // Keep the top edge where it was.
+        frame.size = size
+        // Keep the window on screen.
+        frame.origin.x = min(max(frame.origin.x, visible.minX), visible.maxX - size.width)
+        frame.origin.y = min(max(frame.origin.y, visible.minY), visible.maxY - size.height)
+        w.setFrame(frame, display: true)
+
+        NotificationCenter.default.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: w, queue: .main) { n in
+            guard let w = n.object as? NSWindow else { return }
+            UserDefaults.standard.set(NSStringFromSize(w.frame.size), forKey: key)
+        }
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in
+            sized.remove(id)
         }
     }
 }

@@ -278,18 +278,13 @@ struct StepInspector: View {
             Toggle("Leave out of numbering", isOn: b(\.excludeFromNumbering))
         }
         if !step.canvas.images.isEmpty {
-            Section {
-                // In a grouped Form a TextField's title becomes a label beside the field, and this
-                // long one left the field no room. Use it as the placeholder and hide the label.
-                TextField("Alt text", text: b(\.altText), prompt: Text("Describe the image for people who can't see it"), axis: .vertical)
-                    .labelsHidden()
-                    .lineLimit(3...8)
-                    .accessibilityLabel("Alt text")
-                Button(step.altText.isBlank ? "Draft from Screenshot" : "Redraft from Screenshot") { editor.draftAltText() }
-            } header: {
-                Text("Alt Text")
-            } footer: {
-                if step.isMissingAltText { Text("Missing. Alt text is read aloud by screen readers in HTML exports.").foregroundStyle(.orange) }
+            Section("Alt Text") {
+                // Alt text has one home: the field under the image, which stays put whatever is
+                // selected. Point there rather than showing a second copy that comes and goes.
+                Label(step.isMissingAltText ? "Missing. Add it in the Alt Text field under the image."
+                                            : "Edit it in the Alt Text field under the image.",
+                      systemImage: step.isMissingAltText ? "exclamationmark.circle" : "text.below.photo")
+                    .foregroundStyle(step.isMissingAltText ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
             }
             Section("Counters") {
                 Stepper("Start at \(step.counterStyle.label(step.counterStart))", value: b(\.counterStart), in: 1...999)
