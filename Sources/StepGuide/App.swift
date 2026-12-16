@@ -93,7 +93,16 @@ struct AppCommands: Commands {
             Button("Add List Items for Counters") { editor?.addListItemsForCounters() }
             Button("Draft Alt Text") { editor?.draftAltText() }
             Divider()
-            Button("Delete Step") { editor?.deleteStep() }
+            Button("Delete Step") {
+                // ⌘⌫ also means "delete to start of line" while typing; keep that working.
+                if let text = NSApp.keyWindow?.firstResponder as? NSTextView, text.isEditable {
+                    text.deleteToBeginningOfLine(nil)
+                } else {
+                    editor?.deleteStep()
+                }
+            }
+            .keyboardShortcut(.delete, modifiers: [.command])
+            .disabled(editor?.currentStep == nil)
         }
 
         CommandMenu("Markdown") {

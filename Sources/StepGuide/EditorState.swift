@@ -134,7 +134,7 @@ final class EditorState {
         document.wrappedValue.guide.steps.remove(at: i)
         let steps = doc.guide.steps
         select(step: steps.isEmpty ? Self.overviewID : steps[min(i, steps.count - 1)].id)
-        announce("Step deleted")
+        announce("Step deleted. Command-Z undoes it.")
     }
 
     func duplicateStep() {

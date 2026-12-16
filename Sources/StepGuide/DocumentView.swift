@@ -199,7 +199,7 @@ struct StepSidebar: View {
                 Button { editor.addStep() } label: { Image(systemName: "plus") }
                     .help("Add a step without an image").accessibilityLabel("Add step")
                 Button { editor.deleteStep() } label: { Image(systemName: "minus") }
-                    .help("Delete the selected step").accessibilityLabel("Delete step")
+                    .help("Delete the selected step (⌘⌫). Edit ▸ Undo brings it back.").accessibilityLabel("Delete step")
                     .disabled(editor.currentStep == nil)
                 Spacer()
                 Button { editor.indent(-1) } label: { Image(systemName: "decrease.indent") }
