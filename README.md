@@ -47,19 +47,22 @@ The first capture there asks for Screen Recording permission.
   with a spoken countdown takes the whole screen so open menus stay visible; crop afterwards.
   StepGuide's windows stay out of every capture. Replace image, add image to a step, paste, or
   open a file.
-- Several images per step: drag them anywhere (overlapping is fine; the canvas grows), arrange
-  them side by side or stacked, crop one on its own, bring to front or send to back.
+- Several images per step: drag them anywhere (overlapping is fine; the canvas grows and shrinks
+  to fit), arrange them side by side or stacked, resize or crop one on its own, bring to front
+  or send to back.
 - Steps: sidebar outline with auto-numbering (1, 2, 2.1), indent ⌘] / outdent ⌘[, drag to
   reorder, delete with ⌘⌫ (Edit ▸ Undo brings it back), text above or below the image.
 - Markdown text with a Markdown menu (⌘B, ⌘I, ⌘E code, ⌘K link, ⌘⇧7 numbered list) and a preview.
 - Annotations: arrow, rectangle, ellipse, highlight, text, counter, blur, crop. Counters
   renumber themselves, can start at any number, use 1/A/a styles, and pair with the step's
   numbered list. A format bar above the image sets color, thickness, size, arrow ends, fill
-  and blur amount; Text annotations are typed right on the image. Style presets, "use for
+  blur amount and shadow (size and direction, lower right by default); Text annotations are
+  typed right on the image. Style presets, "use for
   new", and "apply to all".
 - Export: PDF, a single self-contained HTML file, a Markdown folder, and the single annotated
-  image (copy or save). Preview PDF and Preview HTML show the result before saving. PDFs keep
-  each step's image on the same page as its text (a setting).
+  image (copy or save). Preview PDF and Preview HTML show the result before saving. Settings
+  (also in the preview window): portrait or landscape PDF pages, keeping each step's image on the
+  same page as its text, and the largest width images are shown at.
 
 ## VoiceOver and keyboard
 
