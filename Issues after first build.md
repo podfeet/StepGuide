@@ -1,7 +1,12 @@
 ## High priority to fix:
 
-* Before starting a project, text in sidebar is cut off, where it shows the keystroke and the capture/add step buttons
-* Changes to a step name should be reflected in the sidebar immediately
+Before starting a project, text in sidebar is cut off, where it shows the keystroke and the capture/add step buttons
+
+- [x] Changes to a step name should be reflected in the sidebar immediately
+- [ ] Still to fix
+  - [x] Can't type in Alt Text field, and tapping draft from screenshot text keeps the words "describe the image for people who can't see it"
+  - [x] opening screen - capture button lets me capture a screenshot but it doesn't go anywhere - doesn't create a step. camera button in menu bar doesn't start it either. just pretends to take the screenshot
+
 * Alt Text
   * Spec says alt text should be suggested automatically by the screenshot
   * No alt text was applied. 
@@ -14,18 +19,55 @@
 
 ## Lower Priority to fix:
 
-* change keystroke to ⌘⇧4 and option to change in settings
-* Clarify should be invisible during timed screenshots
-* Annotations
-  * Need to be able to change format — thickness and color of lines, size of text, type of arrows, highlight color, how blurred
-* Export:
-  * Settings need an option to keep images on the same page as their text
-  * Want a preview option before saving complex export
-* Delete step - minus button works, but ⌘delete should work too
-  * Should be an undo after delete
-* Adding a second image isn't an independent element that can be moved around.
-  * If it was a timed image, it can't be independently cropped. 
-  * Need to be able to overlap it, or put the images side-by-side, not just above and below. Means being able to expand the canvas.
+- [x] change keystroke to ⌘⇧4 and option to change in settings
+
+- [x] StepGuide should be invisible during timed screenshots
+  - [x] toggle in settings
+
+* [x] Annotations
+
+  - [x] Need to be able to change format — thickness and color of lines, size of text, type of arrows, highlight color, how blurred
+  - [x] presets, change for all
+
+* [x] Export:
+
+  - [x] Settings need an option to keep images on the same page as their text
+  - [x] Settings needs max image width
+  - [x] Settings needs landscape vs portrait
+
+  - [x] Want a preview option before saving complex export
+
+* [x] Delete step - minus button works, but ⌘delete should work too
+
+  - [x] Should be an undo after delete
+
+* [x] Adding a second image isn't an independent element that can be moved around.
+
+  - [x] If it was a timed image, it can't be independently cropped. 
+  - [x] Need to be able to overlap it, or put the images side-by-side, not just above and below. Means being able to expand the canvas.
+  - [x] once two images are moved around, canvas needs to shrink to fit
+  - [x] Explain what smaller/larger does
+    - [x] I see the explanation but why not just have grab handles to shrink and grow the images?
+
+* [x] After taking a screenshot, I think the app should come forward. we might revisit this to have a tool where you can take 10 screenshots one after another but I don't think we're there yet
+
+* [ ] Annotations
+
+  * [x] After adding an annotation, like an arrow, it shows the two grab handles on the ends, but I can't move them unless I switch back to the select tool. If the grab handles are on an annotation, I should be able to drag them with that type of tool selected
+  * [x] I should be able to change tool without selecting the canvas first. This is problematic if I switch away from the app with a tool like arrow selected. I have to tap in the image to switch tools but that will put in an arrow
+  * [x] dragging on handles for annotations is slow to update graphically
+
+* [x] HTML export has thousands of gibberish looking lines to create the document. is that the only way to do it? SUPER slow to work with, say embedding in WordPress
+
+## Enhancements
+
+- [x] change size & direction of shadow on text. default shouldn't be light from below, s/b light from upper left putting shadows lower right
+- [x] Newly opened documents are a pretty small window size. maybe it should default to bigger or the previous size
+- [x] Alt text jumps from being in the right sidebar to being below the image if the image is selected. This is confusing. I don't know how to get it back to the right sidebar. Good that you have a way to show it, but maybe there's a better way
+- [x] Alt text window at bottom needs to be able to show multiple lines of text as necessary. could be a grab handle if needed. take out the alt text from the right sidebar
+- [x] I liked instructions in the right sidebar. Everything in the right sidebar looks like it could be in settings. 
+  - [x] move annotations settings to the right sidebar and get rid of the smaller/larger/actual size buttons (and underlying functionality)
+- [x] After selecting a screenshot (blue border) I can't get back to what the right sidebar originally looks like when selecting a step
 
 
 
