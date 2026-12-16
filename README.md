@@ -17,10 +17,11 @@ open build/StepGuide.app
 
 The first capture asks for Screen Recording permission (System Settings ▸ Privacy & Security).
 
-macOS ties that permission to the app's signature. The build script signs with a code-signing
-certificate named "StepGuide Local Signing" from the login keychain when there is one (set
-`STEPGUIDE_SIGN_IDENTITY` to use another, such as a Developer ID), so the permission survives
-rebuilds. Without one it signs ad hoc, and the permission has to be switched off and on again
+macOS ties that permission to the app's signature. The build script signs with a certificate
+that stays the same between builds, so the permission survives rebuilds. It uses, in order:
+`STEPGUIDE_SIGN_IDENTITY` if set, a "Developer ID Application" certificate (with the hardened
+runtime), or "StepGuide Local Signing" from `scripts/make-signing-cert.sh`. Switching from one
+to another asks for the permission once more. Without one it signs ad hoc, and the permission has to be switched off and on again
 after every build.
 
 ### Setting up another Mac
@@ -37,6 +38,30 @@ scripts/build-app.sh
 ```
 
 The first capture there asks for Screen Recording permission.
+
+### Releasing a signed, notarized copy
+
+Once per Mac:
+
+1. In Xcode ▸ Settings ▸ Accounts, choose your team, click **Manage Certificates**, and add a
+   **Developer ID Application** certificate. To use it on another Mac, export it from Keychain
+   Access as a .p12 and import it there.
+2. Make an app-specific password at account.apple.com, then store it for notarization
+   (it asks for the password; it's kept in your keychain, not in this repository):
+
+```bash
+xcrun notarytool store-credentials StepGuide --apple-id <your Apple ID> --team-id <team ID>
+```
+
+Then, for each release:
+
+```bash
+scripts/release.sh
+```
+
+It signs with your Developer ID, sends the app to Apple for notarization, staples the ticket,
+and makes `build/StepGuide-<version>.zip`, which opens on any Mac without a warning. Raise
+`CFBundleShortVersionString` in `Resources/Info.plist` for each new version.
 
 ## What works
 
