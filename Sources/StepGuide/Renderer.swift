@@ -14,6 +14,27 @@ enum ImageStore {
         return img
     }
 
+    private static let scaledCache = NSCache<NSString, CGImage>()
+
+    /// A copy of an image at least `pixelWidth` wide, for drawing on screen. Sizes are rounded
+    /// up to steps of 128 pixels so resizing doesn't make a new copy every frame.
+    static func scaled(id: String, data: Data?, pixelWidth: CGFloat) -> CGImage? {
+        guard let full = cgImage(id: id, data: data) else { return nil }
+        let target = (ceil(pixelWidth / 128) * 128)
+        guard target < CGFloat(full.width) * 0.9, let data else { return full }
+        let key = "\(id)@\(Int(target))" as NSString
+        if let c = scaledCache.object(forKey: key) { return c }
+        let maxSide = max(target, target * CGFloat(full.height) / CGFloat(max(full.width, 1)))
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceThumbnailMaxPixelSize: Int(ceil(maxSide)),
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+              ] as CFDictionary) else { return full }
+        scaledCache.setObject(img, forKey: key)
+        return img
+    }
+
     static func decode(_ data: Data) -> CGImage? {
         guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(src, 0, nil)
@@ -167,22 +188,34 @@ struct CanvasRenderer {
     let counterStart: Int
     let counterStyle: CounterStyle
     let images: [String: Data]
+    /// On screen: device pixels per canvas point. Images are then drawn from copies scaled to
+    /// that size instead of the full-resolution screenshots, which is much faster.
+    var screenScale: CGFloat?
 
-    init(step: Step, canvas: StepCanvas? = nil, images: [String: Data]) {
+    init(step: Step, canvas: StepCanvas? = nil, images: [String: Data], screenScale: CGFloat? = nil) {
         self.canvas = canvas ?? step.canvas
         self.counterStart = step.counterStart
         self.counterStyle = step.counterStyle
         self.images = images
+        self.screenScale = screenScale
     }
 
     /// Draws into a context whose origin is top-left with y pointing down.
     func draw(in ctx: CGContext) {
+        drawBase(in: ctx)
+        drawAnnotations(in: ctx)
+    }
+
+    /// Background, images and blur: everything that doesn't change while an annotation is dragged.
+    func drawBase(in ctx: CGContext) {
         ctx.saveGState()
         ctx.setFillColor(canvas.background.cgColor)
         ctx.fill(CGRect(origin: .zero, size: canvas.size))
 
         for img in canvas.images {
-            guard let cg = ImageStore.cgImage(id: img.imageID, data: images[img.imageID]) else { continue }
+            let cg = screenScale.map { ImageStore.scaled(id: img.imageID, data: images[img.imageID], pixelWidth: img.frame.width * $0) }
+                ?? ImageStore.cgImage(id: img.imageID, data: images[img.imageID])
+            guard let cg else { continue }
             ctx.saveGState()
             if img.shadow { Self.setShadow(ctx, size: 8, direction: .lowerRight, alpha: 0.45) }
             Self.drawImage(cg, in: img.frame, ctx: ctx)
@@ -195,7 +228,12 @@ struct CanvasRenderer {
 
         // Blur sits right on top of the pictures, under every other annotation.
         for a in canvas.annotations where a.kind == .blur { drawBlur(a, ctx: ctx) }
+        ctx.restoreGState()
+    }
 
+    /// Every annotation except blur.
+    func drawAnnotations(in ctx: CGContext) {
+        ctx.saveGState()
         var counter = 0
         for a in canvas.annotations where a.kind != .blur {
             ctx.saveGState()

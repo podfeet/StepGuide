@@ -13,6 +13,8 @@ struct CanvasView: View {
     @FocusState private var focused: Bool
     @FocusState private var textEditorFocused: Bool
     @State private var editingText = ""
+    @State private var baseLayer = BaseLayerCache()
+    @Environment(\.displayScale) private var displayScale
 
     private enum DragMode {
         case create(UUID)
@@ -37,13 +39,23 @@ struct CanvasView: View {
         let texts = OCRStore.shared.canvasTexts(step.canvas, images: editor.doc.images)
 
         ZStack(alignment: .topLeading) {
+            // The background, images and blur are drawn once into a cached picture at screen
+            // resolution; only the annotations are redrawn while one is being dragged.
+            let base = baseLayer.image(step: step, canvas: c, images: editor.doc.images, pixelScale: z * displayScale)
             Canvas { ctx, _ in
                 ctx.scaleBy(x: z, y: z)
                 // The annotation being typed into is drawn by the text field instead.
                 var shown = c
                 if let id = editor.editingTextID { shown.annotations.removeAll { $0.id == id } }
-                let renderer = CanvasRenderer(step: step, canvas: shown, images: editor.doc.images)
-                ctx.withCGContext { renderer.draw(in: $0) }
+                let renderer = CanvasRenderer(step: step, canvas: shown, images: editor.doc.images, screenScale: z * displayScale)
+                ctx.withCGContext { cg in
+                    if let base {
+                        CanvasRenderer.drawImage(base, in: CGRect(origin: .zero, size: c.size), ctx: cg)
+                    } else {
+                        renderer.drawBase(in: cg)
+                    }
+                    renderer.drawAnnotations(in: cg)
+                }
             }
             .frame(width: c.size.width * z, height: c.size.height * z)
             .accessibilityHidden(true)
@@ -420,5 +432,38 @@ private struct CounterActions: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// The last rendered base layer (background, images, blur) of a canvas, reused until one of
+/// those changes. A class, so filling it while SwiftUI draws doesn't count as a state change.
+final class BaseLayerCache {
+    private struct Key: Hashable {
+        var size: CGSize
+        var background: RGBA
+        var images: [PlacedImage]
+        var blurs: [Annotation]
+        var pixelScale: CGFloat
+    }
+    private var key: Key?
+    private var cached: CGImage?
+
+    func image(step: Step, canvas: StepCanvas, images: [String: Data], pixelScale: CGFloat) -> CGImage? {
+        let k = Key(size: canvas.size, background: canvas.background, images: canvas.images,
+                    blurs: canvas.annotations.filter { $0.kind == .blur }, pixelScale: pixelScale)
+        if k == key, let cached { return cached }
+        let w = Int(ceil(canvas.size.width * pixelScale)), h = Int(ceil(canvas.size.height * pixelScale))
+        guard w > 0, h > 0, w * h < 40_000_000,
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: pixelScale, y: -pixelScale)
+        ctx.interpolationQuality = .high
+        CanvasRenderer(step: step, canvas: canvas, images: images, screenScale: pixelScale).drawBase(in: ctx)
+        key = k
+        cached = ctx.makeImage()
+        return cached
     }
 }

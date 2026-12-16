@@ -9,6 +9,10 @@ struct StepGuideApp: App {
         // Headless check used during development:
         //   StepGuide --render-test <guide.stepguide> <output folder>
         let args = CommandLine.arguments
+        if args.contains("--drag-benchmark") {
+            MainActor.assumeIsolated { RenderTest.dragBenchmark() }
+            exit(0)
+        }
         if let i = args.firstIndex(of: "--shadow-test"), args.count > i + 1 {
             MainActor.assumeIsolated { RenderTest.shadowTest(output: URL(fileURLWithPath: args[i + 1])) }
             exit(0)

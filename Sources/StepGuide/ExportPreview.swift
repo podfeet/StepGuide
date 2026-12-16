@@ -28,6 +28,15 @@ enum ExportPreview {
 struct ExportPreviewView: View {
     let format: ExportFormat
     let editor: EditorState
+    /// The guide as it was when the preview opened (or was last refreshed). Reading the live
+    /// document here would rebuild the whole export on every keystroke in the editor.
+    @State private var snapshot: GuideDocument
+
+    init(format: ExportFormat, editor: EditorState) {
+        self.format = format
+        self.editor = editor
+        _snapshot = State(initialValue: editor.doc)
+    }
     @AppStorage("pdfKeepStepsTogether") private var keepTogether = true
     @AppStorage("pdfLandscape") private var landscape = false
     @AppStorage("exportMaxImageWidth") private var maxImageWidth = 0.0
@@ -37,6 +46,8 @@ struct ExportPreviewView: View {
             HStack {
                 ExportSettingsControls(format: format)
                 Spacer()
+                Button("Refresh") { snapshot = editor.doc }
+                    .help("Show changes made to the guide since this preview opened")
                 if format == .pdf {
                     Button("Save…") { Exporter.run(.pdf, editor: editor) }
                         .keyboardShortcut("s", modifiers: .command)
@@ -54,11 +65,11 @@ struct ExportPreviewView: View {
             Divider()
             switch format {
             case .pdf:
-                PDFPreview(data: Exporter.pdf(editor.doc, options: .init(keepStepsTogether: keepTogether, landscape: landscape,
+                PDFPreview(data: Exporter.pdf(snapshot, options: .init(keepStepsTogether: keepTogether, landscape: landscape,
                                                                           maxImageWidth: CGFloat(maxImageWidth))))
                     .accessibilityLabel("PDF preview")
             default:
-                HTMLPreview(html: { _ = maxImageWidth; return Exporter.html(editor.doc) }())
+                HTMLPreview(html: { _ = maxImageWidth; return Exporter.html(snapshot) }())
                     .accessibilityLabel("HTML preview")
             }
         }
