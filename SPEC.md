@@ -133,7 +133,9 @@ clarify-it.com). Part 1 lists what the original did. Part 2 describes the new ap
 ## Name
 
 **StepGuide**, chosen in December 2026. A saved guide is a `.stepguide` package. Apps and the
-file type use the identifiers `app.stepguide.StepGuide` and `app.stepguide.guide`.
+file type use the identifiers `com.podfeet.StepGuide` and `com.podfeet.stepguide.guide`
+(they were `app.stepguide.*` before the first release; settings saved under the old ID are
+copied over on first launch).
 
 Checked against the Mac and iOS App Stores: no app uses "StepGuide". The closest is the Mac app
 "StepGrab – Step-by-Step Guides", which makes the same kind of guide. Trademarks are not checked.

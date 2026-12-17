@@ -6,6 +6,7 @@ struct StepGuideApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
+        Self.carryOverOldSettings()
         // Headless check used during development:
         //   StepGuide --render-test <guide.stepguide> <output folder>
         let args = CommandLine.arguments
@@ -21,6 +22,20 @@ struct StepGuideApp: App {
             RenderTest.run(document: URL(fileURLWithPath: args[i + 1]), output: URL(fileURLWithPath: args[i + 2]))
             exit(0)
         }
+    }
+
+    /// The app's ID changed from app.stepguide.StepGuide to com.podfeet.StepGuide before the first
+    /// release. Copy settings saved under the old ID (shortcut, styles, presets, export options)
+    /// once, without replacing anything already set under the new one.
+    private static func carryOverOldSettings() {
+        let defaults = UserDefaults.standard
+        let doneKey = "carriedOverOldSettings"
+        guard !defaults.bool(forKey: doneKey) else { return }
+        if let old = defaults.persistentDomain(forName: "app.stepguide.StepGuide") {
+            let current = defaults.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:]
+            for (key, value) in old where current[key] == nil { defaults.set(value, forKey: key) }
+        }
+        defaults.set(true, forKey: doneKey)
     }
 
     var body: some Scene {

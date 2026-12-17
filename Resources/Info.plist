@@ -4,7 +4,7 @@
 <dict>
 	<key>CFBundleName</key><string>StepGuide</string>
 	<key>CFBundleDisplayName</key><string>StepGuide</string>
-	<key>CFBundleIdentifier</key><string>app.stepguide.StepGuide</string>
+	<key>CFBundleIdentifier</key><string>com.podfeet.StepGuide</string>
 	<key>CFBundleExecutable</key><string>StepGuide</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>0.1</string>
@@ -22,14 +22,14 @@
 			<key>CFBundleTypeRole</key><string>Editor</string>
 			<key>LSHandlerRank</key><string>Owner</string>
 			<key>LSTypeIsPackage</key><true/>
-			<key>LSItemContentTypes</key><array><string>app.stepguide.guide</string></array>
-			<key>NSUbiquitousDocumentUserActivityType</key><string>app.stepguide.editing</string>
+			<key>LSItemContentTypes</key><array><string>com.podfeet.stepguide.guide</string></array>
+			<key>NSUbiquitousDocumentUserActivityType</key><string>com.podfeet.stepguide.editing</string>
 		</dict>
 	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
-			<key>UTTypeIdentifier</key><string>app.stepguide.guide</string>
+			<key>UTTypeIdentifier</key><string>com.podfeet.stepguide.guide</string>
 			<key>UTTypeDescription</key><string>StepGuide Document</string>
 			<key>UTTypeConformsTo</key><array><string>com.apple.package</string></array>
 			<key>UTTypeTagSpecification</key>

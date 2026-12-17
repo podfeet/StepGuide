@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension UTType {
-    static let stepGuide = UTType(exportedAs: "app.stepguide.guide", conformingTo: .package)
+    static let stepGuide = UTType(exportedAs: "com.podfeet.stepguide.guide", conformingTo: .package)
 }
 
 // MARK: - Color
