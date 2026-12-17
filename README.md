@@ -48,7 +48,7 @@ scripts/release.sh
 ```
 
 It signs with your Developer ID, sends the app to Apple for notarization, staples the ticket,
-and makes `build/StepGuide-<version>.zip`, which opens on any Mac without a warning.
+and makes `build/StepGuide-<version>.dmg`, a disk image that opens on any Mac without a warning.
 
 The one-time setup (certificate, Apple's G2 certificate, notarization login) and how to set up
 another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).

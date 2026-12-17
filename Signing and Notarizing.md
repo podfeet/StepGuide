@@ -11,8 +11,8 @@ happened, and how to make each new release.
 - **Notarization** happens on Apple's servers. You upload the signed app, Apple checks it for
   malware, and returns a ticket that is *stapled* (attached) to the app.
 - **`scripts/build-app.sh`** builds and signs. Run it after every `git pull` or change.
-- **`scripts/release.sh`** builds, signs, notarizes, staples and zips. Run it only to make a copy
-  to share. It makes `build/StepGuide-<version>.zip`.
+- **`scripts/release.sh`** builds, signs, notarizes and staples, then packs the app in a disk
+  image. Run it only to make a copy to share. It makes `build/StepGuide-<version>.dmg`.
 
 ## What each piece is
 
@@ -103,10 +103,16 @@ build with the old ID.
 - **`build-app.sh`** signs with, in order: `$STEPGUIDE_SIGN_IDENTITY` if set, a Developer ID
   Application certificate (with the hardened runtime that notarization requires), or the
   "StepGuide Local Signing" certificate from `make-signing-cert.sh`.
-- **`release.sh`** stops if there's no Developer ID certificate. Otherwise it builds with a secure
-  timestamp, zips the app, submits it with `notarytool --keychain-profile StepGuide --wait`,
-  staples the ticket, checks it with `stapler validate` and `spctl`, and zips it again so the
-  shared copy carries the ticket.
+- **`release.sh`** stops if there's no Developer ID certificate. Otherwise it:
+  1. builds with a secure timestamp, then notarizes the app (sent as a temporary zip with
+     `notarytool --keychain-profile StepGuide --wait`) and staples its ticket, so the app opens
+     without a warning after it's copied out of the disk image, even offline;
+  2. makes a disk image with the app and a link to Applications (`hdiutil`);
+  3. signs the disk image, notarizes it too, staples it, and checks both with `stapler validate`
+     and `spctl`.
+
+  That's two submissions to Apple, so a release takes a few minutes longer than one.
+  Releases 0.1 and the first 0.2 were zips; from 0.2 on they are disk images.
 
 ## Setting up another Mac
 
@@ -153,15 +159,16 @@ them.
    ```
 
    Uploading and Apple's check usually take a few minutes. It ends with
-   "source=Notarized Developer ID" and "Ready to share: build/StepGuide-<version>.zip".
-3. Share the zip. `build/` is ignored by git, so it never goes to GitHub.
+   "source=Notarized Developer ID" and "Ready to share: build/StepGuide-<version>.dmg".
+3. Share the disk image. `build/` is ignored by git, so it never goes to GitHub.
 
 The first release, 0.1, was accepted by Apple on the first try. A copy unzipped and marked as
 downloaded passed Gatekeeper as "Notarized Developer ID".
 
 ## What testers do
 
-1. Unzip and move StepGuide to Applications.
+1. Open the disk image and drag StepGuide onto the Applications folder beside it (choose
+   **Replace** if they have an older version). Then eject the disk image.
 2. Open it. macOS asks once whether to open an app downloaded from the internet. There is no
    "could not verify" warning, because it's notarized.
 3. On the first capture, allow Screen Recording in System Settings ▸ Privacy & Security, then
