@@ -41,27 +41,17 @@ The first capture there asks for Screen Recording permission.
 
 ### Releasing a signed, notarized copy
 
-Once per Mac:
-
-1. In Xcode ▸ Settings ▸ Accounts, choose your team, click **Manage Certificates**, and add a
-   **Developer ID Application** certificate. To use it on another Mac, export it from Keychain
-   Access as a .p12 and import it there.
-2. Make an app-specific password at account.apple.com, then store it for notarization
-   (it asks for the password; it's kept in your keychain, not in this repository):
-
-```bash
-xcrun notarytool store-credentials StepGuide --apple-id <your Apple ID> --team-id <team ID>
-```
-
-Then, for each release:
+For each release, raise `CFBundleShortVersionString` in `Resources/Info.plist`, then run:
 
 ```bash
 scripts/release.sh
 ```
 
 It signs with your Developer ID, sends the app to Apple for notarization, staples the ticket,
-and makes `build/StepGuide-<version>.zip`, which opens on any Mac without a warning. Raise
-`CFBundleShortVersionString` in `Resources/Info.plist` for each new version.
+and makes `build/StepGuide-<version>.zip`, which opens on any Mac without a warning.
+
+The one-time setup (certificate, Apple's G2 certificate, notarization login) and how to set up
+another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
 
 ## What works
 
