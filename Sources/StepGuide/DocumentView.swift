@@ -184,11 +184,9 @@ struct StepSidebar: View {
                     let number = guide.autoNumber ? numbers[step.id] : nil
                     StepRow(step: step, number: number)
                         .tag(step.id)
-                        // Clicking the step that's already selected deselects its image or
-                        // annotation, bringing back the step's settings in the inspector.
-                        .simultaneousGesture(TapGesture().onEnded {
-                            if editor.selectedStepID == step.id { editor.clearCanvasSelection() }
-                        })
+                        // No tap gesture here: one on a List row competes with the list's own
+                        // click handling, and clicks stop selecting steps reliably. The
+                        // inspector's "Back to Step Settings" button deselects instead.
                         .contextMenu {
                             Button("Indent") { editor.select(step: step.id); editor.indent(1) }
                             Button("Outdent") { editor.select(step: step.id); editor.indent(-1) }
