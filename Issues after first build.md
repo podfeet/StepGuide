@@ -3,9 +3,10 @@
 Before starting a project, text in sidebar is cut off, where it shows the keystroke and the capture/add step buttons
 
 - [x] Changes to a step name should be reflected in the sidebar immediately
-- [ ] Still to fix
+- [x] Still to fix
   - [x] Can't type in Alt Text field, and tapping draft from screenshot text keeps the words "describe the image for people who can't see it"
   - [x] opening screen - capture button lets me capture a screenshot but it doesn't go anywhere - doesn't create a step. camera button in menu bar doesn't start it either. just pretends to take the screenshot
+- [ ] App still doesn't come back to the foreground after taking a snapshot
 
 * Alt Text
   * Spec says alt text should be suggested automatically by the screenshot
@@ -16,6 +17,9 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
   * I see a red i in a circle next to each step - is that telling me there's no alt text? 
     * s/b a tool tip
 * Text annotation drops in a rectangle with the word "Text" but you can't edit the text
+* Accessibility
+  * [ ] not sure the order makes sense
+* [ ] the DMG should have an icon
 
 ## Lower Priority to fix:
 
