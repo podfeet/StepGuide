@@ -57,6 +57,9 @@ final class EditorState {
     var focusAnnotationText = false
     /// The text annotation being typed into on the canvas, if any.
     var editingTextID: UUID?
+    /// What's typed in the on-canvas text editor, kept here so it's saved however editing ends:
+    /// Return, clicking elsewhere, starting another text box or choosing another step.
+    var editingTextDraft = ""
     var presetNameRequest = false
 
     @ObservationIgnored var document: Binding<GuideDocument>!
@@ -105,13 +108,13 @@ final class EditorState {
 
     /// Deselects the image or annotation, so the inspector shows the step's settings again.
     func clearCanvasSelection() {
-        editingTextID = nil
+        commitPendingTextEdit()
         selectedAnnotationID = nil
         selectedImageID = nil
     }
 
     func select(step id: UUID?) {
-        editingTextID = nil
+        commitPendingTextEdit()
         selectedStepID = id
         selectedAnnotationID = nil
         selectedImageID = nil
@@ -365,9 +368,18 @@ final class EditorState {
 
     /// Opens the on-canvas editor for a text annotation.
     func beginEditingText(_ id: UUID) {
+        if editingTextID != id { commitPendingTextEdit() }
         selectedAnnotationID = id
         selectedImageID = nil
+        let current = currentStep?.canvas.annotations.first(where: { $0.id == id })?.text ?? ""
+        editingTextDraft = current == "Text" ? "" : current
         editingTextID = id
+    }
+
+    /// Saves the text being typed, if any, and closes the editor.
+    func commitPendingTextEdit() {
+        guard let id = editingTextID else { return }
+        finishEditingText(id, text: editingTextDraft)
     }
 
     /// Saves typed text. Text that's left empty deletes the annotation.

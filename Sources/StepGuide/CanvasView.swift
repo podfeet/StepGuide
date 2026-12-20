@@ -13,7 +13,6 @@ struct CanvasView: View {
     @State private var hoveringMovable = false
     @FocusState private var focused: Bool
     @FocusState private var textEditorFocused: Bool
-    @State private var editingText = ""
     @State private var baseLayer = BaseLayerCache()
     @Environment(\.displayScale) private var displayScale
 
@@ -142,7 +141,7 @@ struct CanvasView: View {
     private func textEditor(_ c: StepCanvas, zoom z: CGFloat) -> some View {
         if let id = editor.editingTextID, let a = c.annotations.first(where: { $0.id == id }) {
             let b = CanvasGeometry.bounds(of: a)
-            TextField("Type text", text: $editingText, axis: .vertical)
+            TextField("Type text", text: $editor.editingTextDraft, axis: .vertical)
                 .textFieldStyle(.plain)
                 // Same size and weight as the drawn text, at the canvas's zoom.
                 .font(.system(size: max(11, a.style.fontSize * z), weight: .semibold))
@@ -156,10 +155,7 @@ struct CanvasView: View {
                 .onSubmit { commitTextEdit() }
                 .onExitCommand { commitTextEdit() }
                 .onChange(of: textEditorFocused) { if !textEditorFocused { commitTextEdit() } }
-                .onAppear {
-                    editingText = a.text == "Text" ? "" : a.text
-                    textEditorFocused = true
-                }
+                .onAppear { textEditorFocused = true }
                 .accessibilityLabel("Text annotation")
                 .accessibilityHint("Type the text. Return saves it; Option-Return adds a new line.")
                 .id(id)
@@ -167,8 +163,8 @@ struct CanvasView: View {
     }
 
     private func commitTextEdit() {
-        guard let id = editor.editingTextID else { return }
-        editor.finishEditingText(id, text: editingText)
+        guard editor.editingTextID != nil else { return }
+        editor.commitPendingTextEdit()
         focused = true
     }
 
@@ -268,8 +264,11 @@ struct CanvasView: View {
     }
 
     private func begin(at p: CGPoint, zoom z: CGFloat) {
+        // Clicking anywhere on the canvas saves text being typed first, and the drag then starts
+        // from the saved canvas, so the typed text isn't overwritten by the old "Text".
+        editor.commitPendingTextEdit()
         focused = true
-        var c = step.canvas
+        var c = editor.currentStep?.canvas ?? step.canvas
         // The handles of the selected annotation can be dragged whichever tool is chosen, so a
         // just-drawn arrow can be adjusted without switching to the Select tool.
         if editor.tool != .crop, let sel = c.annotations.first(where: { $0.id == editor.selectedAnnotationID }),
