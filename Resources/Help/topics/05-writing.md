@@ -11,6 +11,8 @@ Type a step's instructions in the box above its picture. You can write plain sen
 
 You don't need to remember these. Select some text and choose from the **Markdown** menu: **Bold** (⌘B), **Italic** (⌘I), **Code** (⌘E), **Link…** (⌘K), **Numbered List** (⌘⇧7) and **Bulleted List** (⌥⌘7).
 
+In a list, pressing Return starts the next item for you: `2.` after `1.`, or another `-`. Press Return on an empty item to end the list.
+
 ## See how it will look
 
 ![The same step in Preview, with the Markdown shown as formatted text.](images/markdown-preview.png)

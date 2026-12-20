@@ -181,6 +181,35 @@ final class MarkdownTextView: NSTextView {
         let new = "[\(label)](https://)"
         replace(r, with: new, select: NSRange(location: r.location + (label as NSString).length + 3, length: 8))
     }
+    /// Return in a list item starts the next item ("2. " after "1. ", "- " after "- ").
+    /// Return on an empty item ends the list, removing the marker.
+    override func insertNewline(_ sender: Any?) {
+        guard markdown else { return super.insertNewline(sender) }
+        let ns = string as NSString
+        let sel = selectedRange()
+        let lineStart = ns.lineRange(for: NSRange(location: sel.location, length: 0)).location
+        let before = ns.substring(with: NSRange(location: lineStart, length: sel.location - lineStart))
+        let item = try! NSRegularExpression(pattern: #"^(\s*)(?:(\d+)([.)])|([-*+]))(\s+)(.*)$"#)
+        guard let m = item.firstMatch(in: before, range: NSRange(location: 0, length: (before as NSString).length)) else {
+            return super.insertNewline(sender)
+        }
+        let b = before as NSString
+        func group(_ i: Int) -> String? { m.range(at: i).location == NSNotFound ? nil : b.substring(with: m.range(at: i)) }
+        let indent = group(1) ?? "", space = group(5) ?? " ", content = group(6) ?? ""
+        let rest = ns.substring(with: NSRange(location: sel.location, length: ns.lineRange(for: sel).upperBound - sel.location))
+        if content.trimmingCharacters(in: .whitespaces).isEmpty,
+           rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // An empty item ends the list: the marker goes, leaving a blank line so the text
+            // that follows isn't read as part of the last item.
+            replace(NSRange(location: lineStart, length: sel.upperBound - lineStart), with: "\n")
+            return
+        }
+        let marker: String
+        if let n = group(2).flatMap({ Int($0) }) { marker = "\(n + 1)\(group(3) ?? ".")" }
+        else { marker = group(4) ?? "-" }
+        replace(sel, with: "\n" + indent + marker + space)
+    }
+
     @objc func mdNumberedList(_ sender: Any?) { prefixLines { "\($0 + 1). " } }
     @objc func mdBulletList(_ sender: Any?) { prefixLines { _ in "- " } }
 
