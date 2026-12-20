@@ -15,7 +15,8 @@ struct MarkdownEditor: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> MarkdownTextView {
-        let tv = MarkdownTextView()
+        // TextKit 1, the same layout the height measurement uses.
+        let tv = MarkdownTextView(usingTextLayoutManager: false)
         tv.delegate = context.coordinator
         tv.isRichText = false
         tv.allowsUndo = true
@@ -51,12 +52,14 @@ struct MarkdownEditor: NSViewRepresentable {
         tv.setAccessibilityLabel(accessibilityLabel)
     }
 
+    /// Measures on a copy of the text, never the live text container: SwiftUI asks at several
+    /// trial widths, and resizing the live container to one of them left the text wrapping
+    /// at that width (short lines) and the box sized for the wrong height (text spilling out).
     func sizeThatFits(_ proposal: ProposedViewSize, nsView tv: MarkdownTextView, context: Context) -> CGSize? {
-        let width = proposal.width ?? 400
-        guard let lm = tv.layoutManager, let tc = tv.textContainer else { return nil }
-        tc.containerSize = NSSize(width: width - tv.textContainerInset.width * 2, height: .greatestFiniteMagnitude)
-        lm.ensureLayout(for: tc)
-        let h = lm.usedRect(for: tc).height + tv.textContainerInset.height * 2
+        var width = proposal.width ?? 400
+        if !width.isFinite { width = 400 }
+        width = max(width, 40)
+        let h = tv.heightNeeded(forWidth: width)
         return CGSize(width: width, height: max(h, tv.baseFontSize * 3))
     }
 
@@ -83,6 +86,26 @@ final class MarkdownTextView: NSTextView {
         return super.responds(to: aSelector)
     }
     var placeholder = ""
+
+    private var measureCache: (width: CGFloat, text: String, fontSize: CGFloat, height: CGFloat)?
+
+    /// The height the text needs at a given view width, laid out on a separate copy.
+    func heightNeeded(forWidth width: CGFloat) -> CGFloat {
+        if let c = measureCache, c.width == width, c.fontSize == baseFontSize, c.text == string { return c.height }
+        let storage = NSTextStorage(attributedString: textStorage ?? NSAttributedString(string: string))
+        let lm = NSLayoutManager()
+        let tc = NSTextContainer(size: NSSize(width: max(width - textContainerInset.width * 2, 1),
+                                              height: .greatestFiniteMagnitude))
+        tc.lineFragmentPadding = textContainer?.lineFragmentPadding ?? 5
+        lm.addTextContainer(tc)
+        storage.addLayoutManager(lm)
+        lm.ensureLayout(for: tc)
+        var used = lm.usedRect(for: tc).height
+        if storage.length == 0 || string.hasSuffix("\n") { used = max(used, lm.extraLineFragmentRect.maxY) }
+        let h = ceil(used) + textContainerInset.height * 2
+        measureCache = (width, string, baseFontSize, h)
+        return h
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
