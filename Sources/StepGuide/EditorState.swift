@@ -454,7 +454,8 @@ final class EditorState {
     }
 
     func cycleSelection(backwards: Bool) {
-        guard let anns = currentStep?.canvas.annotations, !anns.isEmpty else { return }
+        guard let all = currentStep?.canvas.annotations, !all.isEmpty else { return }
+        let anns = CanvasGeometry.readingOrder(all)
         let i = anns.firstIndex { $0.id == selectedAnnotationID }
         let next: Int
         if let i { next = (i + (backwards ? -1 : 1) + anns.count) % anns.count } else { next = backwards ? anns.count - 1 : 0 }

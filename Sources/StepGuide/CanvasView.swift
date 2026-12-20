@@ -211,7 +211,7 @@ struct CanvasView: View {
     }
 
     private func accessibilityElements(_ c: StepCanvas, zoom z: CGFloat, texts: [(text: String, rect: CGRect)]) -> some View {
-        ForEach(c.annotations) { a in
+        ForEach(CanvasGeometry.readingOrder(c.annotations)) { a in
             let b = CanvasGeometry.bounds(of: a)
             let selected = a.id == editor.selectedAnnotationID
             Rectangle()

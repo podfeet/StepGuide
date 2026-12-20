@@ -6,6 +6,12 @@ Summary: Everything in StepGuide works with VoiceOver and the keyboard, includin
 
 Each annotation is its own VoiceOver item, described using nearby text from the screenshot, for example “Counter 2, near ‘Capture shortcut’”. VoiceOver actions on each one move it, resize it, delete it and, for counters, renumber it.
 
+VoiceOver and Tab go through the annotations the way your eye would: from the top of the picture down, and left to right across each row.
+
+## Finding your way around a step
+
+Use VoiceOver's heading navigation (VO-⌘-H) to jump between the parts of a step: **Instructions** and **Alt Text**. On the Overview, the headings are **Description** and the step count.
+
 To add an annotation without pointing, use [Adding Annotations at Text](help:add-at-text).
 
 ## On the canvas
@@ -14,7 +20,7 @@ Click the picture (or Tab to it) so the canvas has focus, then:
 
 - **V A R O H T N B C**: Choose a tool (see [Annotation Tools](help:annotation-tools))
 - **Return**: Add the current tool's annotation, or edit the selected text
-- **Tab, ⇧Tab**: Select the next or previous annotation
+- **Tab, ⇧Tab**: Select the next or previous annotation, top to bottom and left to right
 - **Arrow keys**: Move the selection 1 point (⇧ for 10)
 - **⌥ arrow keys**: Resize the selection
 - **Delete**: Delete the selection

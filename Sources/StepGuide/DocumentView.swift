@@ -316,7 +316,7 @@ struct OverviewView: View {
                     .font(.system(size: 28, weight: .bold))
                     .textFieldStyle(.plain)
                     .accessibilityLabel("Guide title")
-                Text("Description").font(.headline).foregroundStyle(.secondary)
+                Text("Description").font(.headline).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                 MarkdownEditor(text: editor.document.guide.summary, fontSize: fontSize,
                                accessibilityLabel: "Guide description, Markdown",
                                placeholder: "What does this guide help someone do?")
@@ -325,7 +325,7 @@ struct OverviewView: View {
                 Toggle("Number steps automatically", isOn: editor.document.guide.autoNumber)
                 Divider()
                 let numbers = editor.doc.guide.numberLabels()
-                Text("\(editor.doc.guide.steps.count) steps").font(.headline).foregroundStyle(.secondary)
+                Text("\(editor.doc.guide.steps.count) steps").font(.headline).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                 ForEach(editor.doc.guide.steps) { step in
                     Button {
                         editor.select(step: step.id)
@@ -364,7 +364,7 @@ struct StepEditorView: View {
                         TextField("Step title", text: $step.title, axis: .vertical)
                             .font(.system(size: 22, weight: .bold))
                             .textFieldStyle(.plain)
-                            .accessibilityLabel("Step \(numbers[step.id] ?? "") title")
+                            .accessibilityLabel(numbers[step.id].map { "Step \($0) title" } ?? "Step title")
                     }
                     if step.mediaPosition == .textAbove {
                         textSection
@@ -383,7 +383,7 @@ struct StepEditorView: View {
     private var textSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Instructions").font(.headline).foregroundStyle(.secondary)
+                Text("Instructions").font(.headline).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Picker("View", selection: $editor.showPreview) {
                     Text("Edit").tag(false)
@@ -463,7 +463,9 @@ struct AltTextField: View {
                 Label("Alt Text", systemImage: step.isMissingAltText ? "exclamationmark.circle" : "text.below.photo")
                     .font(.headline)
                     .foregroundStyle(step.isMissingAltText ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                    .accessibilityHidden(true)
+                    // A heading, so VoiceOver's heading navigation finds the alt text.
+                    .accessibilityLabel("Alt Text")
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(step.altText.isBlank ? "Draft from Screenshot" : "Redraft from Screenshot") { editor.draftAltText() }
                     .buttonStyle(.borderless)

@@ -135,6 +135,19 @@ enum CanvasGeometry {
         return nil
     }
 
+    /// Annotations in the order you'd meet them moving a cursor over the picture: top to
+    /// bottom, and left to right within a row (tops within 24 points count as one row).
+    /// VoiceOver and Tab both use this order.
+    static func readingOrder(_ annotations: [Annotation]) -> [Annotation] {
+        let byTop = annotations.sorted { bounds(of: $0).minY < bounds(of: $1).minY }
+        var rows: [[Annotation]] = []
+        for a in byTop {
+            if let top = rows.last?.first, bounds(of: a).minY - bounds(of: top).minY <= 24 { rows[rows.count - 1].append(a) }
+            else { rows.append([a]) }
+        }
+        return rows.flatMap { $0.sorted { bounds(of: $0).minX < bounds(of: $1).minX } }
+    }
+
     static func distance(_ p: CGPoint, segmentFrom a: CGPoint, to b: CGPoint) -> CGFloat {
         let dx = b.x - a.x, dy = b.y - a.y
         let len2 = dx * dx + dy * dy
