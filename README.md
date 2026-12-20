@@ -3,6 +3,8 @@
 A modern macOS app for making step-by-step screenshot guides, built to replace Blue Mango
 Learning's abandoned Clarify 2. See [SPEC.md](SPEC.md) for the full feature list.
 
+I may at some point change my mind, but for now, this project is not open source. That's why you don't see a license explaining what you're allowed to do with it.
+
 ## Build and run
 
 Needs Xcode installed (the command-line tools alone lack SwiftUI's macros).
