@@ -16,11 +16,11 @@ Choose a tool from the middle of the toolbar, or press its key. The keys work an
 - **Blur** (B): Drag across anything private to blur it
 - **Crop** (C): Drag across the part of the picture to keep
 
-After you draw, the new annotation is selected, and you can drag its handles to adjust it with any tool. Press **V** to go back to the Select tool.
+After you draw, the new annotation is selected, and you can drag its handles to adjust it with any tool. You can also drag any annotation to move it without changing tools: the pointer becomes an open hand over one you can move. Rectangles and ellipses are picked up by their outline, so you can still draw inside them. With the Text tool, click text to edit it, or drag it to move it.
 
 ## Changing an annotation
 
-- **Move:** drag it with the Select tool, or press the arrow keys (hold ⇧ to move 10 points).
+- **Move:** drag it with any tool, or select it and press the arrow keys (hold ⇧ to move 10 points).
 - **Resize:** drag its handles, or press ⌥ with the arrow keys.
 - **Delete:** press Delete.
 - **Style:** change its color, size and shadow in the inspector. See [Styling Annotations](help:styling).

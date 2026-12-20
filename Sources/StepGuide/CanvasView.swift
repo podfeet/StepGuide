@@ -10,6 +10,7 @@ struct CanvasView: View {
 
     @State private var draft: StepCanvas?
     @State private var drag: DragMode?
+    @State private var hoveringMovable = false
     @FocusState private var focused: Bool
     @FocusState private var textEditorFocused: Bool
     @State private var editingText = ""
@@ -69,6 +70,17 @@ struct CanvasView: View {
         .overlay(Rectangle().strokeBorder(focused ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: focused ? 2 : 1))
         .contentShape(Rectangle())
         .gesture(dragGesture(zoom: z))
+        .onContinuousHover { phase in
+            // An open hand over an annotation shows it can be dragged, whichever tool is chosen.
+            guard case let .active(loc) = phase, editor.tool != .crop, drag == nil else {
+                if hoveringMovable { NSCursor.arrow.set(); hoveringMovable = false }
+                return
+            }
+            let p = CGPoint(x: loc.x / z, y: loc.y / z)
+            let over = CanvasGeometry.hitTest(p, in: c, tolerance: 5 / z, outlineOnly: editor.tool != .select) != nil
+            if over { NSCursor.openHand.set() } else if hoveringMovable { NSCursor.arrow.set() }
+            hoveringMovable = over
+        }
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
@@ -300,11 +312,20 @@ struct CanvasView: View {
             drag = .crop(.zero)
         default:
             guard let kind = editor.tool.kind else { return }
-            // With the Text tool, clicking existing text edits it instead of adding more.
-            if kind == .text, let id = CanvasGeometry.hitTest(p, in: c, tolerance: 5 / z),
-               c.annotations.first(where: { $0.id == id })?.kind == .text {
-                editor.beginEditingText(id)
-                drag = DragMode.none
+            // Pressing on an annotation that's already there moves it, whichever tool is chosen,
+            // so there's no need to switch to the Select tool. A click on text without dragging
+            // edits it (handled in finish).
+            if let id = CanvasGeometry.hitTest(p, in: c, tolerance: 5 / z, outlineOnly: true),
+               let a = c.annotations.first(where: { $0.id == id }) {
+                if a.kind == .text, (NSApp.currentEvent?.clickCount ?? 1) >= 2 {
+                    editor.beginEditingText(id)
+                    drag = DragMode.none
+                    return
+                }
+                editor.selectedAnnotationID = id
+                editor.selectedImageID = nil
+                drag = .move(id, a)
+                draft = c
                 return
             }
             var a = Annotation(kind: kind, start: p, end: p, style: PresetStore.shared.style(for: kind))
@@ -403,6 +424,12 @@ struct CanvasView: View {
             return
         case .none:
             return
+        case let .move(id, original):
+            // With the Text tool, a click on text (no drag) edits it, as it did before text could be moved.
+            if editor.tool == .text, original.kind == .text, hypot(current.x - start.x, current.y - start.y) < 3 {
+                editor.beginEditingText(id)
+                return
+            }
         default:
             break
         }

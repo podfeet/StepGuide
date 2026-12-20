@@ -107,13 +107,27 @@ enum CanvasGeometry {
         }
     }
 
-    static func hitTest(_ p: CGPoint, in canvas: StepCanvas, tolerance: CGFloat = 6) -> UUID? {
+    /// With `outlineOnly`, rectangles and ellipses are hit only near their outline, so a drawing
+    /// tool can still start a new shape inside one; filled shapes are hit anywhere inside.
+    static func hitTest(_ p: CGPoint, in canvas: StepCanvas, tolerance: CGFloat = 6, outlineOnly: Bool = false) -> UUID? {
         for a in canvas.annotations.reversed() {
             switch a.kind {
             case .arrow:
                 if distance(p, segmentFrom: a.start, to: a.end) <= max(tolerance + 2, a.style.lineWidth) { return a.id }
             case .counter:
                 if hypot(p.x - a.start.x, p.y - a.start.y) <= a.style.size + tolerance { return a.id }
+            case .rectangle where outlineOnly:
+                let edge = tolerance + a.style.lineWidth / 2 + 2
+                let r = a.rect
+                if r.insetBy(dx: -edge, dy: -edge).contains(p), !r.insetBy(dx: edge, dy: edge).contains(p) { return a.id }
+            case .ellipse where outlineOnly:
+                let edge = tolerance + a.style.lineWidth / 2 + 2
+                let r = a.rect
+                let rx = max(r.width / 2, 1), ry = max(r.height / 2, 1)
+                let dx = p.x - r.midX, dy = p.y - r.midY
+                let angle = atan2(dy / ry, dx / rx)
+                let onEdge = CGPoint(x: r.midX + rx * cos(angle), y: r.midY + ry * sin(angle))
+                if hypot(p.x - onEdge.x, p.y - onEdge.y) <= edge { return a.id }
             default:
                 if bounds(of: a).insetBy(dx: -tolerance, dy: -tolerance).contains(p) { return a.id }
             }
