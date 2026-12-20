@@ -37,13 +37,13 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
 
 - [x] description box at the top level word wraps with it's only 60% full. And the description box doesn't expand vertically so text falls outside of it down below
 
-- [ ] don't like how typing a number (like 1) jumps to that step
+- [x] don't like how typing a number (like 1) jumps to that step
 
-- [ ] If I type 1. that means I'm starting a Markdown list, so hitting enter should create 2. Same thing with bullets, enter should start a line with a bullet. two enters should stop bullets
+- [x] If I type 1. that means I'm starting a Markdown list, so hitting enter should create 2. Same thing with bullets, enter should start a line with a bullet. two enters should stop bullets
 
-- [ ] Choose File should also let you drag an image in from the finder
+- [x] Choose File should also let you drag an image in from the finder
 
-- [ ] The largest image width on export should be a slider, not a dropdown
+- [x] The largest image width on export should be a slider, not a dropdown
 
 - [x] change keystroke to ⌘⇧4 and option to change in settings
 
