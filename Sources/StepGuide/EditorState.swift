@@ -275,11 +275,21 @@ final class EditorState {
         panel.allowedContentTypes = [.image]
         panel.allowsMultipleSelection = intent == .newStep
         guard panel.runModal() == .OK else { return }
-        for url in panel.urls {
-            if let data = try? Data(contentsOf: url) {
-                receive(CapturedImage(data: data, title: url.deletingPathExtension().lastPathComponent), intent: intent)
-            }
+        importImages(panel.urls, intent: intent)
+    }
+
+    /// Adds image files, from the open panel or dragged in from Finder. Returns false (and
+    /// beeps) if none of them is an image.
+    @discardableResult
+    func importImages(_ urls: [URL], intent: CaptureIntent) -> Bool {
+        var added = 0
+        for url in urls {
+            guard let data = try? Data(contentsOf: url), ImageStore.decode(data) != nil else { continue }
+            receive(CapturedImage(data: data, title: url.deletingPathExtension().lastPathComponent), intent: intent)
+            added += 1
         }
+        if added == 0 { NSSound.beep() }
+        return added > 0
     }
 
     func removeSelectedImage() {

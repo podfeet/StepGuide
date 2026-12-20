@@ -349,6 +349,7 @@ struct StepEditorView: View {
     @Binding var step: Step
     @Bindable var editor: EditorState
     @AppStorage("editorFontSize") private var fontSize = 14.0
+    @State private var dropTargeted = false
 
     var body: some View {
         let numbers = editor.doc.guide.numberLabels()
@@ -413,10 +414,25 @@ struct StepEditorView: View {
                 Button { editor.importImageFiles(intent: .addImage) } label: { Label("Choose File…", systemImage: "photo") }
             }
             .frame(maxWidth: .infinity, minHeight: 120)
-            .background(RoundedRectangle(cornerRadius: 10).strokeBorder(.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [6, 4])))
+            .overlay(alignment: .bottom) {
+                Text("or drag an image here from Finder").font(.caption).foregroundStyle(.secondary).padding(.bottom, 12)
+            }
+            .background(RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(dropTargeted ? Color.accentColor : .secondary.opacity(0.4),
+                              style: StrokeStyle(lineWidth: dropTargeted ? 2 : 1, dash: [6, 4])))
+            .dropDestination(for: URL.self) { urls, _ in
+                editor.importImages(urls, intent: .addImage)
+            } isTargeted: { dropTargeted = $0 }
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 CanvasView(step: step, editor: editor, availableWidth: max(200, width))
+                    // An image dragged in from Finder is added to the step, like Add Image.
+                    .dropDestination(for: URL.self) { urls, _ in
+                        editor.importImages(urls, intent: .addImage)
+                    } isTargeted: { dropTargeted = $0 }
+                    .overlay {
+                        if dropTargeted { RoundedRectangle(cornerRadius: 4).strokeBorder(Color.accentColor, lineWidth: 3) }
+                    }
                 HStack(spacing: 14) {
                     Button { editor.capture(.interactive, intent: .addImage) } label: { Label("Add Image", systemImage: "plus.viewfinder") }
                         .help("Capture another image into this step")

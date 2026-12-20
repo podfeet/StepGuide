@@ -8,6 +8,8 @@ Summary: A step can hold several pictures. Drag them anywhere, put them side by 
 
 Click **Add Image** under the step's picture (or choose **Step ▸ Add Image to Step**) and capture another screenshot. It's placed below the first.
 
+You can also drag an image file from Finder onto a step, either onto its picture or onto the empty box of a step that has none yet.
+
 ## Arranging pictures
 
 - **Move:** select a picture with the Select tool (V) and drag it. Pictures can overlap; the step's canvas grows and shrinks to fit them.
