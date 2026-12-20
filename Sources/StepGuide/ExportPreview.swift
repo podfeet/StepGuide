@@ -41,27 +41,35 @@ struct ExportPreviewView: View {
     @AppStorage("pdfLandscape") private var landscape = false
     @AppStorage("exportMaxImageWidth") private var maxImageWidth = 0.0
 
+    @ViewBuilder private var saveButtons: some View {
+        Button("Refresh") { snapshot = editor.doc }
+            .help("Show changes made to the guide since this preview opened")
+        if format == .pdf {
+            Button("Save…") { Exporter.run(.pdf, editor: editor) }
+                .keyboardShortcut("s", modifiers: .command)
+                .buttonStyle(.borderedProminent)
+        } else {
+            Button("Save Single File…") { Exporter.run(.html, editor: editor) }
+                .help("One file with the images inside it")
+            Button("Save Folder…") { Exporter.run(.htmlFolder, editor: editor) }
+                .keyboardShortcut("s", modifiers: .command)
+                .buttonStyle(.borderedProminent)
+                .help("index.html and an images folder")
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                ExportSettingsControls(format: format)
-                Spacer()
-                Button("Refresh") { snapshot = editor.doc }
-                    .help("Show changes made to the guide since this preview opened")
-                if format == .pdf {
-                    Button("Save…") { Exporter.run(.pdf, editor: editor) }
-                        .keyboardShortcut("s", modifiers: .command)
-                        .buttonStyle(.borderedProminent)
-                } else {
-                    Button("Save Single File…") { Exporter.run(.html, editor: editor) }
-                        .help("One file with the images inside it")
-                    Button("Save Folder…") { Exporter.run(.htmlFolder, editor: editor) }
-                        .keyboardShortcut("s", modifiers: .command)
-                        .buttonStyle(.borderedProminent)
-                        .help("index.html and an images folder")
+            // One row when the window is wide enough; otherwise the buttons go on a second row.
+            ViewThatFits(in: .horizontal) {
+                HStack { ExportSettingsControls(format: format); Spacer(minLength: 16); saveButtons }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack { ExportSettingsControls(format: format) }
+                    HStack { Spacer(); saveButtons }
                 }
             }
             .padding(10)
+            .fixedSize(horizontal: false, vertical: true)
             Divider()
             switch format {
             case .pdf:
@@ -113,7 +121,11 @@ struct ExportSettingsControls: View {
                 Text("Landscape").tag(true)
             }
             .fixedSize()
-            Toggle("Keep each step's image on the same page as its text", isOn: $keepTogether)
+            // The preview window's row is narrow, so it uses a short label (full wording in the tooltip).
+            Toggle(format == nil ? "Keep each step's image on the same page as its text" : "Keep images with their text",
+                   isOn: $keepTogether)
+                .help("Keep each step's image on the same page as its text")
+                .fixedSize()
         }
         MaxImageWidthSlider(maxImageWidth: $maxImageWidth)
     }
@@ -135,14 +147,17 @@ private struct MaxImageWidthSlider: View {
     var body: some View {
         LabeledContent("Largest image width") {
             HStack(spacing: 8) {
-                Slider(value: $inches, in: Self.range, step: 0.25) {
+                // No step: a stepped slider draws a row of tick marks. The value is rounded instead.
+                Slider(value: Binding(get: { inches }, set: { inches = ($0 * 4).rounded() / 4 }), in: Self.range) {
                     Text("Largest image width")
-                } minimumValueLabel: { Text("2 in").font(.caption) } maximumValueLabel: { Text("Page").font(.caption) }
-                    .frame(width: 220)
+                }
+                    .labelsHidden()
+                    .frame(width: 150)
                     .accessibilityValue(label)
                 Text(label).monospacedDigit().frame(width: 80, alignment: .leading).accessibilityHidden(true)
             }
         }
+        .fixedSize()
         .help("Images wider than this are scaled down in PDF and HTML exports. Smaller images are never enlarged.")
         .onAppear { inches = maxImageWidth > 0 ? min(max(maxImageWidth / 72, Self.range.lowerBound), Self.range.upperBound) : Self.range.upperBound }
         .onChange(of: inches) {
