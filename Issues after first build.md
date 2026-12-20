@@ -9,19 +9,41 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
 - [ ] App still doesn't come back to the foreground after taking a snapshot
 
 * Alt Text
-  * Spec says alt text should be suggested automatically by the screenshot
-  * No alt text was applied. 
-  * Every step says "missing alt text 0"
-  * Export to HTML says 15 steps have no alt text
-  * I don't see how to add alt text
-  * I see a red i in a circle next to each step - is that telling me there's no alt text? 
-    * s/b a tool tip
-* Text annotation drops in a rectangle with the word "Text" but you can't edit the text
+  
+* - [x] Spec says alt text should be suggested automatically by the screenshot
+  
+  - [x] No alt text was applied. 
+  
+  - [x] Every step says "missing alt text 0"
+  
+  - [x] Export to HTML says 15 steps have no alt text
+  
+  - [x] I don't see how to add alt text
+  
+  - [x] I see a red i in a circle next to each step - is that telling me there's no alt text? 
+  
+  - [x] s/b a tool tip
+  
+  - [x] Text annotation drops in a rectangle with the word "Text" but you can't edit the text
+  
 * Accessibility
-  * [ ] not sure the order makes sense
+  * [ ] not sure the order makes sense. Work on how someone would walk through using the app with a cursor, it should follow that order for a screenreader
+  
 * [ ] the DMG should have an icon
 
+* [ ] entering text annotation is still weird. I click, type in the text, tap away and the bubble says "Text" instead of what I wrote. I have to hit Enter for it to stick
+
 ## Lower Priority to fix:
+
+- [x] description box at the top level word wraps with it's only 60% full. And the description box doesn't expand vertically so text falls outside of it down below
+
+- [ ] don't like how typing a number (like 1) jumps to that step
+
+- [ ] If I type 1. that means I'm starting a Markdown list, so hitting enter should create 2. Same thing with bullets, enter should start a line with a bullet. two enters should stop bullets
+
+- [ ] Choose File should also let you drag an image in from the finder
+
+- [ ] The largest image width on export should be a slider, not a dropdown
 
 - [x] change keystroke to ⌘⇧4 and option to change in settings
 
@@ -55,7 +77,7 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
 
 * [x] After taking a screenshot, I think the app should come forward. we might revisit this to have a tool where you can take 10 screenshots one after another but I don't think we're there yet
 
-* [ ] Annotations
+* [x] Annotations
 
   * [x] After adding an annotation, like an arrow, it shows the two grab handles on the ends, but I can't move them unless I switch back to the select tool. If the grab handles are on an annotation, I should be able to drag them with that type of tool selected
   * [x] I should be able to change tool without selecting the canvas first. This is problematic if I switch away from the app with a tool like arrow selected. I have to tap in the image to switch tools but that will put in an arrow
