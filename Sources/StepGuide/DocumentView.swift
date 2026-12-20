@@ -184,6 +184,9 @@ struct StepSidebar: View {
                     let number = guide.autoNumber ? numbers[step.id] : nil
                     StepRow(step: step, number: number)
                         .tag(step.id)
+                        // Typing in the list jumps to a step by its title, not its number, so a
+                        // stray digit doesn't move you to another step.
+                        .typeSelectEquivalent(step.title)
                         // No tap gesture here: one on a List row competes with the list's own
                         // click handling, and clicks stop selecting steps reliably. The
                         // inspector's "Back to Step Settings" button deselects instead.
