@@ -107,7 +107,8 @@ build with the old ID.
   1. builds with a secure timestamp, then notarizes the app (sent as a temporary zip with
      `notarytool --keychain-profile StepGuide --wait`) and staples its ticket, so the app opens
      without a warning after it's copied out of the disk image, even offline;
-  2. makes a disk image with the app and a link to Applications (`hdiutil`);
+  2. makes a disk image with the app, a link to Applications and StepGuide's icon on the disk
+     (`scripts/make-dmg.sh`), and gives the .dmg file the icon too (`scripts/set-file-icon.sh`);
   3. signs the disk image, notarizes it too, staples it, and checks both with `stapler validate`
      and `spctl`.
 

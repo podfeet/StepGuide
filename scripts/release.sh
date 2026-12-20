@@ -36,12 +36,7 @@ xcrun stapler validate "$APP"
 spctl --assess --type execute --verbose "$APP"
 
 # 2. Put it in a disk image with a link to Applications, so people drag it across.
-STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
-ditto "$APP" "$STAGE/StepGuide.app"
-ln -s /Applications "$STAGE/Applications"
-rm -f "$DMG"
-hdiutil create -volname "StepGuide $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+"$(dirname "$0")/make-dmg.sh" "$APP" "$VERSION" "$DMG"
 
 # 3. Sign and notarize the disk image too, so opening it shows no warning.
 codesign --force --sign "$IDENTITY" --timestamp "$DMG"
@@ -50,4 +45,6 @@ xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait
 xcrun stapler staple "$DMG"
 xcrun stapler validate "$DMG"
 spctl --assess --type open --context context:primary-signature --verbose "$DMG"
+# The disk image file gets the icon too (after signing: it lives beside the file's contents).
+"$(dirname "$0")/set-file-icon.sh" "$DMG"
 echo "Ready to share: $DMG"
