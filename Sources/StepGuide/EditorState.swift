@@ -238,11 +238,25 @@ final class EditorState {
                 // Come forward to show the new step, even when the shortcut was pressed in
                 // another app (Settings can turn this off).
                 if UserDefaults.standard.object(forKey: "activateAfterCapture") as? Bool ?? true {
-                    NSApp.activate()
-                    window?.makeKeyAndOrderFront(nil)
+                    await bringForward()
                 }
             }
         }
+    }
+
+    /// Since macOS 14 an app can't push itself in front of the app you're using just by asking
+    /// (NSApp.activate is a polite request that the front app may ignore), so after a capture taken
+    /// from another app, StepGuide asks Launch Services to open it, the way the Dock and Finder do.
+    private func bringForward() async {
+        NSApp.unhide(nil)
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !NSApp.isActive else { return }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        _ = try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config)
+        window?.makeKeyAndOrderFront(nil)
     }
 
     func pasteImage(intent: CaptureIntent = .newStep) {
