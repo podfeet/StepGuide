@@ -19,6 +19,6 @@ These are in the preview window and in [Settings](help:settings):
 
 - **PDF page**: Portrait or Landscape.
 - **Keep each step's image on the same page as its text** starts a new page rather than splitting a step across two.
-- **Largest image width** limits how wide pictures are shown, in the PDF and the web page.
+- **Largest image width** limits how wide pictures are shown, in the PDF and the web page. Drag the slider from 2 inches up to **Page**, which lets pictures be as wide as the page.
 
 HTML and Markdown exports warn you if any step is missing alt text. See [Alt Text](help:alt-text).

@@ -189,11 +189,6 @@ enum Exporter {
         }
     }
 
-    /// Choices for the largest image width, in points (72 per inch). 0 means as wide as fits.
-    static let maxImageWidthChoices: [(label: String, points: Double)] = [
-        ("As wide as the page", 0), ("7 inches", 504), ("6 inches", 432), ("5 inches", 360), ("4 inches", 288), ("3 inches", 216),
-    ]
-
     static func pdf(_ doc: GuideDocument, options: PDFOptions = .current) -> Data {
         let guide = doc.guide
         let numbers = guide.numberLabels()

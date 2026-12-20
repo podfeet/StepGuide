@@ -115,10 +115,43 @@ struct ExportSettingsControls: View {
             .fixedSize()
             Toggle("Keep each step's image on the same page as its text", isOn: $keepTogether)
         }
-        Picker("Largest image width", selection: $maxImageWidth) {
-            ForEach(Exporter.maxImageWidthChoices, id: \.points) { Text($0.label).tag($0.points) }
+        MaxImageWidthSlider(maxImageWidth: $maxImageWidth)
+    }
+}
+
+/// The largest image width, in inches. The far right end means "as wide as the page" (stored as 0).
+/// The setting is saved a moment after the slider stops moving, so the preview isn't redrawn
+/// for every step of a drag.
+private struct MaxImageWidthSlider: View {
+    @Binding var maxImageWidth: Double
+    @State private var inches = 0.0
+    @State private var pending: Task<Void, Never>?
+    static let range = 2.0...9.5
+
+    private var label: String {
+        inches >= Self.range.upperBound ? "Page width" : inches.formatted(.number.precision(.fractionLength(0...2))) + " in"
+    }
+
+    var body: some View {
+        LabeledContent("Largest image width") {
+            HStack(spacing: 8) {
+                Slider(value: $inches, in: Self.range, step: 0.25) {
+                    Text("Largest image width")
+                } minimumValueLabel: { Text("2 in").font(.caption) } maximumValueLabel: { Text("Page").font(.caption) }
+                    .frame(width: 220)
+                    .accessibilityValue(label)
+                Text(label).monospacedDigit().frame(width: 80, alignment: .leading).accessibilityHidden(true)
+            }
         }
-        .fixedSize()
         .help("Images wider than this are scaled down in PDF and HTML exports. Smaller images are never enlarged.")
+        .onAppear { inches = maxImageWidth > 0 ? min(max(maxImageWidth / 72, Self.range.lowerBound), Self.range.upperBound) : Self.range.upperBound }
+        .onChange(of: inches) {
+            let points = inches >= Self.range.upperBound ? 0 : inches * 72
+            pending?.cancel()
+            pending = Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                if !Task.isCancelled, points != maxImageWidth { maxImageWidth = points }
+            }
+        }
     }
 }
