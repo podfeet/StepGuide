@@ -91,6 +91,7 @@ struct DocumentView: View {
             } primaryAction: {
                 editor.capture(.interactive, intent: .newStep)
             }
+            .accessibilityLabel("Capture")
             .help("Capture a screenshot as a new step (\(HotKey.current.display)). Drag out an area, or press Space and click a window. Click and hold for more options.")
 
             Picker(selection: $editor.captureDelay) {
@@ -135,7 +136,10 @@ struct DocumentView: View {
             Menu {
                 ExportMenuItems(editor: editor)
             } label: {
-                Label("Export", systemImage: "square.and.arrow.up")
+                // The icon is named too: the toolbar otherwise reads this symbol's own name, "Share".
+                Label { Text("Export") } icon: {
+                    Image(systemName: "square.and.arrow.up").accessibilityLabel("Export")
+                }
             }
             .help("Export the guide")
 
@@ -210,6 +214,8 @@ struct StepSidebar: View {
             }
         }
         .listStyle(.sidebar)
+        // VoiceOver reads the list (Overview, Steps) before "No Steps Yet", as it's laid out.
+        .accessibilitySortPriority(1)
         .overlay {
             if guide.steps.isEmpty {
                 // Built by hand rather than with ContentUnavailableView, whose text and
@@ -410,9 +416,15 @@ struct StepEditorView: View {
         if step.canvas.images.isEmpty {
             HStack(spacing: 12) {
                 Button { editor.capture(.interactive, intent: .addImage) } label: { Label("Capture Image", systemImage: "camera") }
+                    .accessibilitySortPriority(3)
                 Button { editor.pasteImage(intent: .addImage) } label: { Label("Paste Image", systemImage: "doc.on.clipboard") }
+                    .accessibilitySortPriority(2)
                 Button { editor.importImageFiles(intent: .addImage) } label: { Label("Choose File…", systemImage: "photo") }
+                    .accessibilitySortPriority(1)
             }
+            // Without this, VoiceOver sorts the buttons by their slightly different heights.
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Add an image")
             .frame(maxWidth: .infinity, minHeight: 120)
             .overlay(alignment: .bottom) {
                 Text("or drag an image here from Finder").font(.caption).foregroundStyle(.secondary).padding(.bottom, 12)

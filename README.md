@@ -81,7 +81,8 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
   to WordPress) or as one self-contained file (images embedded as base64 text, so large); a
   Markdown folder; and the single annotated image (copy or save). Preview PDF and Preview HTML show the result before saving. Settings
   (also in the preview window): portrait or landscape PDF pages, keeping each step's image on the
-  same page as its text, and the largest width images are shown at.
+  same page as its text, and the largest width images are shown at. PDF headers and footers can show the guide title, page
+  number (1, Page 1, 1 of 5, Page 1 of 5), your own text and an icon, each left, center or right.
 
 ## VoiceOver and keyboard
 
@@ -89,7 +90,7 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
   screenshot (for example “Counter 2, near ‘All Contacts’. List item: Tap mobile”), with
   actions to move, resize, delete and renumber.
 - Tool keys V A R O H T N B C work anywhere in the window except while typing. On the canvas: Return adds the current tool's annotation; Tab
-  cycles annotations; arrows move (⇧ for 10 points); ⌥-arrows resize; Delete removes.
+  goes through the annotations, then leaves the canvas; arrows move (⇧ for 10 points); ⌥-arrows resize; Delete removes.
 - **Add Annotation at Text…** (⌥⌘F) places a counter, box, arrow or other annotation next to
   any text found in the screenshot, without pointing.
 - Alt text per step, in a field under each image. New screenshots get a draft from their
@@ -111,3 +112,15 @@ build/StepGuide.app/Contents/MacOS/StepGuide --render-test path/to/Guide.stepgui
 ```
 
 Writes every export format and prints the VoiceOver description of each annotation.
+
+```bash
+build/StepGuide.app/Contents/MacOS/StepGuide -ApplePersistenceIgnoreState YES --accessibility-order Resources/Help/images/settings.png
+```
+
+Lists what VoiceOver is given, in order, at each stage of making a sample guide, and where Tab and ⇧Tab go from the picture.
+
+```bash
+build/StepGuide.app/Contents/MacOS/StepGuide --header-footer-test icon/StepGuide-G-macos.png /tmp/out
+```
+
+Writes PDFs with different headers and footers and checks their page numbers.

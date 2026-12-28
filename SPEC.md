@@ -117,7 +117,7 @@ clarify-it.com). Part 1 lists what the original did. Part 2 describes the new ap
   VO actions menu (delete, change number, edit text, change style).
 - **Every annotation can be made and edited from the keyboard**: choose a tool, then place it at
   a point (arrow keys move a cursor; ⇧ plus arrows moves in bigger steps). Arrow keys nudge the
-  selected annotation; ⌥ plus arrows resizes it. Tab cycles through annotations.
+  selected annotation; ⌥ plus arrows resizes it. Tab and ⇧Tab go through the annotations, then leave the canvas.
 - "Place near…": after OCR, VoiceOver users can choose a text element found in the screenshot
   (for example "Custom…" menu item) to anchor an arrow, box or counter to it, with no pointing
   needed.

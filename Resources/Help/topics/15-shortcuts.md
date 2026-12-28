@@ -29,7 +29,7 @@ Summary: Every keyboard shortcut in StepGuide, in one place.
 
 - **V A R O H T N B C**: Select, Arrow, Rectangle, Ellipse, Highlight, Text, Counter, Blur, Crop
 - **Return**: Add the current tool's annotation, or edit selected text
-- **Tab, ⇧Tab**: Next or previous annotation
+- **Tab, ⇧Tab**: Next or previous annotation, then out of the picture
 - **Arrow keys, ⇧ arrow keys**: Move 1 or 10 points
 - **⌥ arrow keys**: Resize
 - **Delete**: Delete the selection

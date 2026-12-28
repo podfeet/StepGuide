@@ -109,7 +109,7 @@ struct AnnotationInspector: View {
                 }
             }
         } header: {
-            Label(kind.displayName, systemImage: kind.symbol)
+            Label(kind.displayName, systemImage: kind.symbol).accessibilityAddTraits(.isHeader)
         }
 
         Section("Style") {

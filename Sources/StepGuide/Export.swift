@@ -180,16 +180,30 @@ enum Exporter {
         var landscape = false
         /// Largest width an image is shown at, in points (72 per inch); 0 for the page width.
         var maxImageWidth: CGFloat = 0
+        var headerFooter = HeaderFooter()
+        /// The header or footer's icon, as PNG.
+        var icon: Data?
 
         nonisolated static var current: PDFOptions {
             let d = UserDefaults.standard
             return PDFOptions(keepStepsTogether: d.object(forKey: "pdfKeepStepsTogether") as? Bool ?? true,
                               landscape: d.bool(forKey: "pdfLandscape"),
-                              maxImageWidth: CGFloat(d.double(forKey: "exportMaxImageWidth")))
+                              maxImageWidth: CGFloat(d.double(forKey: "exportMaxImageWidth")),
+                              headerFooter: HeaderFooter.decode(d.data(forKey: HeaderFooter.key)),
+                              icon: d.data(forKey: HeaderFooter.iconKey))
         }
     }
 
     static func pdf(_ doc: GuideDocument, options: PDFOptions = .current) -> Data {
+        let hf = options.headerFooter
+        // "1 of 5" needs the page count before the first page is drawn, so lay the guide out
+        // once without drawing anything.
+        let total = hf.number != .none && hf.numberStyle.needsTotal
+            ? layoutPDF(doc, options: options, totalPages: 0, countOnly: true).pages : 0
+        return layoutPDF(doc, options: options, totalPages: total, countOnly: false).data
+    }
+
+    private static func layoutPDF(_ doc: GuideDocument, options: PDFOptions, totalPages: Int, countOnly: Bool) -> (data: Data, pages: Int) {
         let guide = doc.guide
         let numbers = guide.numberLabels()
         let keepStepsTogether = options.keepStepsTogether
@@ -202,8 +216,9 @@ enum Exporter {
         guard let consumer = CGDataConsumer(data: data as CFMutableData),
               let ctx = CGContext(consumer: consumer, mediaBox: &mediaBox,
                                   [kCGPDFContextTitle: guide.subject, kCGPDFContextCreator: "StepGuide"] as CFDictionary)
-        else { return Data() }
+        else { return (Data(), 0) }
 
+        let icon = options.headerFooter.icon == .none || countOnly ? nil : options.icon.flatMap(ImageStore.decode)
         let titleText = guide.subject.isEmpty ? "Guide" : guide.subject
         var y: CGFloat = 0
         var pageNumber = 0
@@ -219,17 +234,15 @@ enum Exporter {
             ctx.translateBy(x: 0, y: page.height)
             ctx.scaleBy(x: 1, y: -1)
             y = margin
-            if pageNumber > 1 {
-                draw(NSAttributedString(string: titleText.uppercased(), attributes: [
-                    .font: NSFont.systemFont(ofSize: 8, weight: .medium), .foregroundColor: NSColor.gray, .kern: 0.8,
-                ]), at: CGPoint(x: margin, y: 28), width: contentWidth)
-            }
+            if pageNumber > 1 || options.headerFooter.headerOnFirstPage { drawBand(HeaderFooter.Position.header, midY: 32) }
+        }
+        func drawBand(_ band: [HeaderFooter.Position], midY: CGFloat) {
+            if countOnly { return }
+            options.headerFooter.draw(band, midY: midY, page: page, margin: margin, guideTitle: titleText,
+                                      pageNumber: pageNumber, total: totalPages, icon: icon, ctx: ctx)
         }
         func endPage() {
-            let footer = NSAttributedString(string: "\(pageNumber)", attributes: [
-                .font: NSFont.systemFont(ofSize: 9), .foregroundColor: NSColor.gray,
-            ])
-            draw(footer, at: CGPoint(x: page.width - margin - footer.size().width, y: page.height - 34), width: 40)
+            drawBand(HeaderFooter.Position.footer, midY: page.height - 30)
             ctx.restoreGState()
             ctx.endPDFPage()
         }
@@ -238,7 +251,7 @@ enum Exporter {
                                 options: [.usesLineFragmentOrigin, .usesFontLeading]).height)
         }
         func draw(_ s: NSAttributedString, at p: CGPoint, width: CGFloat) {
-            if measuring { return }
+            if measuring || countOnly { return }
             CanvasRenderer.withFlippedAppKit(ctx) {
                 s.draw(with: CGRect(x: p.x, y: p.y, width: width, height: height(s, width) + 2),
                        options: [.usesLineFragmentOrigin, .usesFontLeading])
@@ -328,7 +341,7 @@ enum Exporter {
                 let s = min(1, maxW / size.width, imageMaxHeight / size.height)
                 size = CGSize(width: size.width * s, height: size.height * s)
                 ensure(size.height + 10)
-                if !measuring, let img = CanvasRenderer(step: step, images: doc.images).makeImage(scale: 2) {
+                if !measuring, !countOnly, let img = CanvasRenderer(step: step, images: doc.images).makeImage(scale: 2) {
                     let r = CGRect(x: margin + indent, y: y, width: size.width, height: size.height)
                     ctx.saveGState()
                     ctx.interpolationQuality = .high
@@ -372,6 +385,6 @@ enum Exporter {
         }
         endPage()
         ctx.closePDF()
-        return data as Data
+        return (data as Data, pageNumber)
     }
 }

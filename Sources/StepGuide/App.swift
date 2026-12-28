@@ -18,6 +18,12 @@ struct StepGuideApp: App {
             MainActor.assumeIsolated { RenderTest.shadowTest(output: URL(fileURLWithPath: args[i + 1])) }
             exit(0)
         }
+        if let i = args.firstIndex(of: "--header-footer-test"), args.count > i + 2 {
+            MainActor.assumeIsolated {
+                RenderTest.headerFooterTest(icon: URL(fileURLWithPath: args[i + 1]), output: URL(fileURLWithPath: args[i + 2]))
+            }
+            exit(0)
+        }
         if let i = args.firstIndex(of: "--render-test"), args.count > i + 2 {
             RenderTest.run(document: URL(fileURLWithPath: args[i + 1]), output: URL(fileURLWithPath: args[i + 2]))
             exit(0)
@@ -68,6 +74,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let out = URL(fileURLWithPath: args[i + 1])
             Task { @MainActor in
                 await HelpShots.run(output: out)
+                NSApp.terminate(nil)
+            }
+            return
+        }
+        // Development: StepGuide --accessibility-order <image> lists the VoiceOver order.
+        if let i = args.firstIndex(of: "--accessibility-order"), args.count > i + 1 {
+            let image = URL(fileURLWithPath: args[i + 1])
+            Task { @MainActor in
+                await AccessibilityCheck.run(image: image)
                 NSApp.terminate(nil)
             }
             return
@@ -208,6 +223,9 @@ struct SettingsView: View {
             }
             Section("Export") {
                 ExportSettingsControls()
+            }
+            Section("PDF Header and Footer") {
+                HeaderFooterControls()
             }
             Section("Editor") {
                 Picker("Text size", selection: $fontSize) {

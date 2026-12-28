@@ -40,6 +40,22 @@ struct ExportPreviewView: View {
     @AppStorage("pdfKeepStepsTogether") private var keepTogether = true
     @AppStorage("pdfLandscape") private var landscape = false
     @AppStorage("exportMaxImageWidth") private var maxImageWidth = 0.0
+    @AppStorage(HeaderFooter.key) private var headerFooter: Data?
+    @AppStorage(HeaderFooter.iconKey) private var icon: Data?
+    @State private var showHeaderFooter = false
+
+    @ViewBuilder private var headerFooterButton: some View {
+        if format == .pdf {
+            Button("Header & Footer…") { showHeaderFooter.toggle() }
+                .help("Choose what's at the top and bottom of each page: title, page number, your own text and an icon")
+                .popover(isPresented: $showHeaderFooter, arrowEdge: .bottom) {
+                    Form { Section("Header and Footer") { HeaderFooterControls() } }
+                        .formStyle(.grouped)
+                        .frame(width: 400)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+        }
+    }
 
     @ViewBuilder private var saveButtons: some View {
         Button("Refresh") { snapshot = editor.doc }
@@ -62,10 +78,10 @@ struct ExportPreviewView: View {
         VStack(spacing: 0) {
             // One row when the window is wide enough; otherwise the buttons go on a second row.
             ViewThatFits(in: .horizontal) {
-                HStack { ExportSettingsControls(format: format); Spacer(minLength: 16); saveButtons }
+                HStack { ExportSettingsControls(format: format); headerFooterButton; Spacer(minLength: 16); saveButtons }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack { ExportSettingsControls(format: format) }
-                    HStack { Spacer(); saveButtons }
+                    HStack { headerFooterButton; Spacer(); saveButtons }
                 }
             }
             .padding(10)
@@ -74,7 +90,8 @@ struct ExportPreviewView: View {
             switch format {
             case .pdf:
                 PDFPreview(data: Exporter.pdf(snapshot, options: .init(keepStepsTogether: keepTogether, landscape: landscape,
-                                                                          maxImageWidth: CGFloat(maxImageWidth))))
+                                                                          maxImageWidth: CGFloat(maxImageWidth),
+                                                                          headerFooter: HeaderFooter.decode(headerFooter), icon: icon)))
                     .accessibilityLabel("PDF preview")
             default:
                 HTMLPreview(html: { _ = maxImageWidth; return Exporter.html(snapshot) }())

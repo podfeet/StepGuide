@@ -6,7 +6,10 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
 - [x] Still to fix
   - [x] Can't type in Alt Text field, and tapping draft from screenshot text keeps the words "describe the image for people who can't see it"
   - [x] opening screen - capture button lets me capture a screenshot but it doesn't go anywhere - doesn't create a step. camera button in menu bar doesn't start it either. just pretends to take the screenshot
-- [ ] App still doesn't come back to the foreground after taking a snapshot
+  - [ ] If I use the rectangle in one step, and then move to the next step, the rectangle tool stays selected, which means if I click in the image it plops in a rectangle. I think it would be better if selecting a new step would switch automatically to the selection tool no matter what was selected.
+  - [ ] When on Overview page, tools shouldn't show and right sidebar associated with last selected tool shouldn't show either
+  - [ ] Step numbers should be 1. 2. 3.  Looks funny as 1 2 3 with substeps as 1.1 1.2
+- [x] App still doesn't come back to the foreground after taking a snapshot
 
 * Alt Text
   
@@ -29,9 +32,9 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
 * Accessibility
   * [ ] not sure the order makes sense. Work on how someone would walk through using the app with a cursor, it should follow that order for a screenreader
   
-* [ ] the DMG should have an icon
+* [x] the DMG should have an icon
 
-* [ ] entering text annotation is still weird. I click, type in the text, tap away and the bubble says "Text" instead of what I wrote. I have to hit Enter for it to stick
+* [x] entering text annotation is still weird. I click, type in the text, tap away and the bubble says "Text" instead of what I wrote. I have to hit Enter for it to stick
 
 ## Lower Priority to fix:
 
@@ -62,6 +65,11 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
   - [x] Settings needs landscape vs portrait
 
   - [x] Want a preview option before saving complex export
+
+  - [x] Offer the ability to add header and/or footer
+    - [x] Page number with various options. E.g. Page 1, 1, 1 of x
+    - [x] Branding with an icon
+    - [x] Saving these options
 
 * [x] Delete step - minus button works, but ⌘delete should work too
 

@@ -20,6 +20,10 @@ Choose **StepGuide ▸ Settings…** (⌘,).
 
 Page orientation, keeping steps together, and the largest image width. See [Exporting](help:exporting).
 
+## PDF Header and Footer
+
+The title, page number, text and icon at the top and bottom of PDF pages. See [Exporting](help:exporting).
+
 ## Editor
 
 **Text size** for writing instructions.

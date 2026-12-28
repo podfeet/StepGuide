@@ -453,18 +453,22 @@ final class EditorState {
         }
     }
 
-    func cycleSelection(backwards: Bool) {
-        guard let all = currentStep?.canvas.annotations, !all.isEmpty else { return }
+    /// Selects the next or previous annotation in reading order. Returns false, leaving the
+    /// selection as it is, when there are no more that way, so Tab can move on to the next control.
+    func cycleSelection(backwards: Bool) -> Bool {
+        guard let all = currentStep?.canvas.annotations, !all.isEmpty else { return false }
         let anns = CanvasGeometry.readingOrder(all)
         let i = anns.firstIndex { $0.id == selectedAnnotationID }
         let next: Int
-        if let i { next = (i + (backwards ? -1 : 1) + anns.count) % anns.count } else { next = backwards ? anns.count - 1 : 0 }
+        if let i { next = i + (backwards ? -1 : 1) } else { next = backwards ? anns.count - 1 : 0 }
+        guard anns.indices.contains(next) else { return false }
         selectedAnnotationID = anns[next].id
         selectedImageID = nil
         if let step = currentStep {
             announce(AnnotationDescriber.describe(anns[next], step: step,
                                                    texts: OCRStore.shared.canvasTexts(step.canvas, images: doc.images)))
         }
+        return true
     }
 
     /// Moves a counter one place earlier or later in the numbering.

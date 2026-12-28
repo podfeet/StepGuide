@@ -21,4 +21,21 @@ These are in the preview window and in [Settings](help:settings):
 - **Keep each step's image on the same page as its text** starts a new page rather than splitting a step across two.
 - **Largest image width** limits how wide pictures are shown, in the PDF and the web page. Drag the slider from 2 inches up to **Page**, which lets pictures be as wide as the page.
 
+## Headers and footers in PDFs
+
+In the PDF preview, click **Header & Footer…** and the pages update as you make changes. The same choices are in [Settings](help:settings). StepGuide remembers them for every guide.
+
+For each of these, choose a place (left, center or right, in the header or the footer) or **Don't show**:
+
+- **Guide title**
+- **Page number**, as 1, Page 1, 1 of 5, or Page 1 of 5
+- **Your own text**, such as your name or website
+- **Icon**: choose any picture. StepGuide keeps its own copy, so you can move or delete the original.
+
+Things in the same place go side by side, with the icon first. Text that doesn't fit is cut short.
+
+The first page already shows the guide's title in large type, so the header starts on page 2. Turn on **Show the header on the first page** to have it there too.
+
+## Alt text
+
 HTML and Markdown exports warn you if any step is missing alt text. See [Alt Text](help:alt-text).

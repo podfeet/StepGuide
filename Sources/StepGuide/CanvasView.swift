@@ -1,6 +1,31 @@
 import AppKit
 import SwiftUI
 
+/// Marks the canvas's place in the window's Tab order. SwiftUI doesn't move focus when the canvas
+/// passes on a Tab, and AppKit alone would start again from the top of the step, so Tab leaves
+/// from this invisible view instead.
+@MainActor
+final class TabAnchor {
+    fileprivate let view = NSView()
+
+    func leave(backwards: Bool) {
+        guard let window = view.window else { return }
+        guard backwards else { window.selectKeyView(following: view); return }
+        window.selectKeyView(preceding: view)
+        // The canvas itself can be the stop just before this view; go on to the one before it.
+        let here = view.convert(view.bounds, to: nil).insetBy(dx: -4, dy: -4)
+        if let stop = window.firstResponder as? NSView, here.contains(stop.convert(stop.bounds, to: nil)) {
+            window.selectPreviousKeyView(nil)
+        }
+    }
+}
+
+private struct TabAnchorView: NSViewRepresentable {
+    let anchor: TabAnchor
+    func makeNSView(context: Context) -> NSView { anchor.view }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
 /// The step's image canvas: draws with the shared renderer, handles mouse and keyboard editing,
 /// and exposes every annotation to VoiceOver as its own element.
 struct CanvasView: View {
@@ -14,6 +39,7 @@ struct CanvasView: View {
     @FocusState private var focused: Bool
     @FocusState private var textEditorFocused: Bool
     @State private var baseLayer = BaseLayerCache()
+    @State private var tabAnchor = TabAnchor()
     @Environment(\.displayScale) private var displayScale
 
     private enum DragMode {
@@ -62,6 +88,7 @@ struct CanvasView: View {
 
             selectionOverlay(c, zoom: z)
             cropOverlay(zoom: z)
+            imageAccessibilityElements(c, zoom: z)
             accessibilityElements(c, zoom: z, texts: texts)
         }
         .frame(width: c.size.width * z, height: c.size.height * z, alignment: .topLeading)
@@ -80,6 +107,7 @@ struct CanvasView: View {
             if over { NSCursor.openHand.set() } else if hoveringMovable { NSCursor.arrow.set() }
             hoveringMovable = over
         }
+        .background(TabAnchorView(anchor: tabAnchor).accessibilityHidden(true))
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
@@ -97,8 +125,12 @@ struct CanvasView: View {
             }
             editor.nudge(dx: dx, dy: dy, resize: flags.contains(.option))
         }
-        .onKeyPress(.tab) {
-            editor.cycleSelection(backwards: NSEvent.modifierFlags.contains(.shift))
+        // Shift-Tab arrives as its own character ("back tab"), not as Tab.
+        .onKeyPress(keys: [.tab, "\u{19}"]) { press in
+            let backwards = press.key != .tab || press.modifiers.contains(.shift)
+            // After the last annotation (or before the first, with Shift) Tab leaves the canvas,
+            // so nobody using only the keyboard gets stuck here.
+            if !editor.cycleSelection(backwards: backwards) { tabAnchor.leave(backwards: backwards) }
             return .handled
         }
         .onKeyPress(.escape) {
@@ -210,8 +242,31 @@ struct CanvasView: View {
         }
     }
 
+    /// The images, before the annotations on them, so VoiceOver can select one and reach its
+    /// settings in the right sidebar.
+    private func imageAccessibilityElements(_ c: StepCanvas, zoom z: CGFloat) -> some View {
+        ForEach(Array(c.images.enumerated()), id: \.element.id) { i, img in
+            Rectangle()
+                .fill(Color.white.opacity(0.001))
+                .frame(width: max(4, img.frame.width * z), height: max(4, img.frame.height * z))
+                .offset(x: img.frame.minX * z, y: img.frame.minY * z)
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityLabel(c.images.count == 1 ? "Image" : "Image \(i + 1) of \(c.images.count)")
+                .accessibilityHint("Selects the image and shows its settings in the inspector")
+                .accessibilityAddTraits(img.id == editor.selectedImageID ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction {
+                    editor.commitPendingTextEdit()
+                    editor.selectedAnnotationID = nil
+                    editor.selectedImageID = img.id
+                    focused = true
+                }
+                .accessibilitySortPriority(Double(c.annotations.count + c.images.count - i))
+        }
+    }
+
     private func accessibilityElements(_ c: StepCanvas, zoom z: CGFloat, texts: [(text: String, rect: CGRect)]) -> some View {
-        ForEach(CanvasGeometry.readingOrder(c.annotations)) { a in
+        ForEach(Array(CanvasGeometry.readingOrder(c.annotations).enumerated()), id: \.element.id) { i, a in
             let b = CanvasGeometry.bounds(of: a)
             let selected = a.id == editor.selectedAnnotationID
             Rectangle()
@@ -232,6 +287,7 @@ struct CanvasView: View {
                 .accessibilityAction(named: "Make smaller") { select(a); editor.nudge(dx: -8, dy: -8, resize: true) }
                 .modifier(TextActions(isText: a.kind == .text, edit: { editor.beginEditingText(a.id) }))
                 .modifier(CounterActions(isCounter: a.kind == .counter, editor: editor, select: { select(a) }))
+                .accessibilitySortPriority(Double(c.annotations.count - i))
         }
     }
 

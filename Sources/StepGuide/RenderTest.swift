@@ -1,4 +1,5 @@
 import AppKit
+import PDFKit
 import SwiftUI
 
 /// Loads a guide from disk and writes every export format, without showing any UI.
@@ -64,6 +65,49 @@ enum RenderTest {
             try? png.write(to: output.appendingPathComponent("shadow-screen.png"))
         }
         print("OK")
+    }
+
+    /// Writes PDFs with different headers and footers, and checks the page numbers and totals.
+    static func headerFooterTest(icon: URL, output: URL) {
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var doc = GuideDocument()
+        doc.guide.subject = "A guide with a title long enough that it has to be cut short when it shares the header"
+        for n in 1...12 {
+            var s = Step(); s.title = "Step number \(n)"
+            s.text = String(repeating: "Some instructions for this step. ", count: 25)
+            if n % 3 == 0, let png = HeaderFooter.iconPNG(from: icon) {   // Pictures change where pages break.
+                doc.images["picture"] = png
+                s.canvas.images = [PlacedImage(imageID: "picture", frame: CGRect(x: 0, y: 0, width: 400, height: 400))]
+                s.canvas.size = CGSize(width: 400, height: 400)
+            }
+            doc.guide.steps.append(s)
+        }
+        var branded = HeaderFooter()
+        branded.icon = .headerLeft; branded.title = .headerLeft; branded.custom = .headerRight
+        branded.customText = "example.com"
+        branded.number = .footerCenter; branded.numberStyle = .pageOfTotal; branded.headerOnFirstPage = true
+        var full = HeaderFooter()
+        full.title = .footerLeft; full.custom = .footerCenter; full.customText = "A rather long line of my own text to cut short"
+        full.number = .footerRight; full.numberStyle = .ofTotal; full.icon = .headerCenter
+        var bare = HeaderFooter(); bare.title = .none; bare.number = .none
+        var ok = true
+        for (name, hf) in [("default", HeaderFooter()), ("branded", branded), ("full", full), ("bare", bare)] {
+            for landscape in [false, true] {
+                let options = Exporter.PDFOptions(landscape: landscape, headerFooter: hf, icon: HeaderFooter.iconPNG(from: icon))
+                let data = Exporter.pdf(doc, options: options)
+                try? data.write(to: output.appendingPathComponent("\(name)\(landscape ? "-landscape" : "").pdf"))
+                guard let pdf = PDFDocument(data: data) else { print("FAILED: \(name)"); ok = false; continue }
+                for i in 0..<pdf.pageCount where hf.number != .none {
+                    let want = hf.numberStyle.text(i + 1, of: pdf.pageCount)
+                    let lines = (pdf.page(at: i)?.string ?? "").components(separatedBy: .newlines)
+                    if !lines.contains(where: { $0.hasSuffix(want) }) { print("FAILED: \(name) page \(i + 1) lacks \"\(want)\""); ok = false }
+                }
+                print(name, landscape ? "landscape" : "portrait", pdf.pageCount, "pages")
+            }
+        }
+        if HeaderFooter.decode(full.encoded) != full { print("FAILED: settings don't survive saving"); ok = false }
+        if HeaderFooter.decode(Data("{\"number\":\"footerLeft\"}".utf8)).title != .headerLeft { print("FAILED: missing options"); ok = false }
+        print(ok ? "OK" : "FAILED")
     }
 
     /// Times 60 frames of dragging an arrow over a 5K screenshot: the old way (everything
