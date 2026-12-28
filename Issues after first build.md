@@ -29,7 +29,7 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
   - [x] Text annotation drops in a rectangle with the word "Text" but you can't edit the text
 * Accessibility
   * [x] not sure the order makes sense. Work on how someone would walk through using the app with a cursor, it should follow that order for a screenreader
-  * [ ] Annotations toolbar is listed as "annotation tool" - should be plural and indicate
+  * [ ] Annotations toolbar is listed as "annotation tool" - should be plural
 * [x] the DMG should have an icon
 * [x] entering text annotation is still weird. I click, type in the text, tap away and the bubble says "Text" instead of what I wrote. I have to hit Enter for it to stick
 
