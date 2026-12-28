@@ -7,8 +7,12 @@ cd "${0:A:h}/.."
 scripts/build-app.sh
 # ApplePersistenceIgnoreState: don't reopen the documents you had open.
 # hotKey*: show the standard ⌘⇧4 shortcut, whatever yours is (read-only; your setting is kept).
+# pdf*, export*: show the standard PDF settings, header and footer instead of yours ('<>' is
+# empty data, which means the defaults).
 open -n -W build/StepGuide.app --args -ApplePersistenceIgnoreState YES \
   -hotKeyCode 21 -hotKeyModifiers 768 -hotKeyCharacter 4 \
+  -pdfHeaderFooter '<>' -pdfHeaderFooterIcon '<>' -pdfLandscape NO \
+  -pdfKeepStepsTogether YES -exportMaxImageWidth 0 \
   --help-screenshots "$PWD/Resources/Help/images"
 scripts/build-app.sh >/dev/null   # Copy the new pictures into the app.
 ls Resources/Help/images

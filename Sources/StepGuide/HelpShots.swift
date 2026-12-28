@@ -191,6 +191,12 @@ enum HelpShots {
 
     /// Photographs one window (without its shadow) and returns the PNG.
     private static func shot(_ w: NSWindow, _ name: String) async -> Data? {
+        // Windows of an app that isn't in front are drawn gray, as if turned off.
+        for _ in 0..<10 where !NSApp.isActive {
+            NSRunningApplication.current.activate(options: [.activateAllWindows])
+            await pause(0.3)
+        }
+        if !NSApp.isActive { print("Not in front, so gray: \(name)") }
         w.displayIfNeeded()
         await pause(0.3)
         let url = out.appendingPathComponent(name)
