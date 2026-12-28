@@ -65,7 +65,7 @@ enum Exporter {
     }
 
     private static func heading(_ step: Step, numbers: [UUID: String], guide: Guide) -> String {
-        let n = guide.autoNumber ? numbers[step.id].map { "\($0) " } ?? "" : ""
+        let n = guide.autoNumber ? numbers[step.id].map { Guide.displayNumber($0) + " " } ?? "" : ""
         return n + (step.title.isEmpty ? "Untitled step" : step.title)
     }
 

@@ -68,7 +68,7 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
 - Several images per step: drag them anywhere (overlapping is fine; the canvas grows and shrinks
   to fit), arrange them side by side or stacked, resize or crop one on its own, bring to front
   or send to back.
-- Steps: sidebar outline with auto-numbering (1, 2, 2.1), indent ⌘] / outdent ⌘[, drag to
+- Steps: sidebar outline with auto-numbering (1., 2., 2.1), indent ⌘] / outdent ⌘[, drag to
   reorder, delete with ⌘⌫ (Edit ▸ Undo brings it back), text above or below the image.
 - Markdown text with a Markdown menu (⌘B, ⌘I, ⌘E code, ⌘K link, ⌘⇧7 numbered list) and a preview.
 - Annotations: arrow, rectangle, ellipse, highlight, text, counter, blur, crop. Counters

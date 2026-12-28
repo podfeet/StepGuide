@@ -112,26 +112,31 @@ struct DocumentView: View {
             .disabled(editor.currentStep == nil)
         }
 
-        ToolbarItem(placement: .principal) {
-            Picker("Tool", selection: $editor.tool) {
-                ForEach(Tool.allCases) { tool in
-                    Label(tool.label, systemImage: tool.symbol)
-                        .help("\(tool.label) (\(String(tool.key).uppercased()))")
-                        .tag(tool)
+        // The Overview has no image to annotate, so the annotation tools show only on steps.
+        if editor.currentStep != nil {
+            ToolbarItem(placement: .principal) {
+                Picker("Tool", selection: $editor.tool) {
+                    ForEach(Tool.allCases) { tool in
+                        Label(tool.label, systemImage: tool.symbol)
+                            .help("\(tool.label) (\(String(tool.key).uppercased()))")
+                            .tag(tool)
+                    }
                 }
+                .pickerStyle(.segmented)
+                .labelStyle(.iconOnly)
+                .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
+                .accessibilityLabel("Annotation tool")
             }
-            .pickerStyle(.segmented)
-            .labelStyle(.iconOnly)
-            .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
-            .accessibilityLabel("Annotation tool")
         }
 
         ToolbarItemGroup(placement: .primaryAction) {
-            Button { editor.showPlaceAtText = true } label: {
-                Label("Add at Text", systemImage: "text.viewfinder")
+            if editor.currentStep != nil {
+                Button { editor.showPlaceAtText = true } label: {
+                    Label("Add at Text", systemImage: "text.viewfinder")
+                }
+                .help("Add an annotation next to text found in the screenshot")
+                .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
             }
-            .help("Add an annotation next to text found in the screenshot")
-            .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
 
             Menu {
                 ExportMenuItems(editor: editor)
@@ -277,7 +282,7 @@ struct StepRow: View {
     var body: some View {
         HStack(spacing: 6) {
             if let number {
-                Text(number)
+                Text(Guide.displayNumber(number))
                     .font(.callout.monospacedDigit().weight(.semibold))
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 22, alignment: .leading)
@@ -364,7 +369,7 @@ struct StepEditorView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         if editor.doc.guide.autoNumber, let n = numbers[step.id] {
-                            Text(n).font(.system(size: 22, weight: .bold)).monospacedDigit().foregroundStyle(.secondary)
+                            Text(Guide.displayNumber(n)).font(.system(size: 22, weight: .bold)).monospacedDigit().foregroundStyle(.secondary)
                                 .accessibilityHidden(true)
                         }
                         TextField("Step title", text: $step.title, axis: .vertical)

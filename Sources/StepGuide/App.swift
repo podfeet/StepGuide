@@ -143,8 +143,14 @@ struct AppCommands: Commands {
             Button("Move Down") { editor?.moveStep(1) }
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             Divider()
-            Button("Swap Text and Image Position") { editor?.swapMediaPosition(all: false) }
-            Button("Swap Text and Image Position for All Steps") { editor?.swapMediaPosition(all: true) }
+            Button("Swap Text and Image Position") { editor?.swapMediaPosition() }
+                .disabled(editor?.currentStep == nil)
+            Menu("Layout for All Steps") {
+                ForEach(MediaPosition.allCases, id: \.self) { p in
+                    Button(p.displayName) { editor?.setLayoutForAllSteps(p) }
+                }
+            }
+            .disabled(editor?.doc.guide.steps.isEmpty ?? true)
             Divider()
             Button("Replace Image with New Capture") { editor?.capture(.interactive, intent: .replaceImage) }
             Button("Add Image to Step") { editor?.capture(.interactive, intent: .addImage) }

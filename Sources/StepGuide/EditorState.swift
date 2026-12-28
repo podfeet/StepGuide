@@ -115,6 +115,9 @@ final class EditorState {
 
     func select(step id: UUID?) {
         commitPendingTextEdit()
+        // Another step starts with the Select tool, so a click in its image doesn't draw with
+        // whatever tool was used last.
+        if id != selectedStepID { tool = .select }
         selectedStepID = id
         selectedAnnotationID = nil
         selectedImageID = nil
@@ -180,15 +183,17 @@ final class EditorState {
         document.wrappedValue.guide.steps.move(fromOffsets: from, toOffset: to)
     }
 
-    func swapMediaPosition(all: Bool) {
-        if all {
-            let target: MediaPosition = doc.guide.steps.first?.mediaPosition == .textAbove ? .textBelow : .textAbove
-            for i in doc.guide.steps.indices { document.wrappedValue.guide.steps[i].mediaPosition = target }
-            announce("All steps: \(target.displayName)")
-        } else {
-            updateStep { $0.mediaPosition = $0.mediaPosition == .textAbove ? .textBelow : .textAbove }
-            if let s = currentStep { announce(s.mediaPosition.displayName) }
-        }
+    func swapMediaPosition() {
+        updateStep { $0.mediaPosition = $0.mediaPosition == .textAbove ? .textBelow : .textAbove }
+        if let s = currentStep { announce(s.mediaPosition.displayName) }
+    }
+
+    /// Gives every step the same layout, as one change (so one Undo).
+    func setLayoutForAllSteps(_ position: MediaPosition) {
+        var steps = doc.guide.steps
+        for i in steps.indices { steps[i].mediaPosition = position }
+        if steps != doc.guide.steps { document.wrappedValue.guide.steps = steps }
+        announce("All steps: \(position.displayName)")
     }
 
     // MARK: Images

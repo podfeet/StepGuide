@@ -6,13 +6,12 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
 - [x] Still to fix
   - [x] Can't type in Alt Text field, and tapping draft from screenshot text keeps the words "describe the image for people who can't see it"
   - [x] opening screen - capture button lets me capture a screenshot but it doesn't go anywhere - doesn't create a step. camera button in menu bar doesn't start it either. just pretends to take the screenshot
-  - [ ] If I use the rectangle in one step, and then move to the next step, the rectangle tool stays selected, which means if I click in the image it plops in a rectangle. I think it would be better if selecting a new step would switch automatically to the selection tool no matter what was selected.
-  - [ ] When on Overview page, tools shouldn't show and right sidebar associated with last selected tool shouldn't show either
-  - [ ] Step numbers should be 1. 2. 3.  Looks funny as 1 2 3 with substeps as 1.1 1.2
+  - [x] If I use the rectangle in one step, and then move to the next step, the rectangle tool stays selected, which means if I click in the image it plops in a rectangle. I think it would be better if selecting a new step would switch automatically to the selection tool no matter what was selected.
+  - [x] When on Overview page, tools shouldn't show and right sidebar associated with last selected tool shouldn't show either
+  - [x] Step numbers should be 1. 2. 3.  Looks funny as 1 2 3 with substeps as 1.1 1.2
 - [x] App still doesn't come back to the foreground after taking a snapshot
 
 * Alt Text
-  
 * - [x] Spec says alt text should be suggested automatically by the screenshot
   
   - [x] No alt text was applied. 
@@ -28,12 +27,10 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
   - [x] s/b a tool tip
   
   - [x] Text annotation drops in a rectangle with the word "Text" but you can't edit the text
-  
 * Accessibility
-  * [ ] not sure the order makes sense. Work on how someone would walk through using the app with a cursor, it should follow that order for a screenreader
-  
+  * [x] not sure the order makes sense. Work on how someone would walk through using the app with a cursor, it should follow that order for a screenreader
+  * [ ] Annotations toolbar is listed as "annotation tool" - should be plural and indicate
 * [x] the DMG should have an icon
-
 * [x] entering text annotation is still weird. I click, type in the text, tap away and the bubble says "Text" instead of what I wrote. I have to hit Enter for it to stick
 
 ## Lower Priority to fix:

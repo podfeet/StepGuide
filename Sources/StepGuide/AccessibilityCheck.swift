@@ -50,7 +50,7 @@ enum AccessibilityCheck {
 
         await tabCheck(window, editor, "text above the picture")
 
-        editor.swapMediaPosition(all: false)
+        editor.swapMediaPosition()
         editor.documentDidChange()   // The sample binding doesn't report its own changes.
         await pause(1)
         await tabCheck(window, editor, "text below the picture")
@@ -75,9 +75,25 @@ enum AccessibilityCheck {
         editor.showPlaceAtText = false
         await pause(0.7)
 
+        // The first step has no picture and says "text above"; the pictured one says "text below".
+        func layouts() -> String { editor.doc.guide.steps.map(\.mediaPosition.rawValue).joined(separator: ", ") }
+        print("\nLayouts: \(layouts()); shown as \(editor.doc.guide.layoutForAllSteps?.displayName ?? "Mixed")")
+        for p in [MediaPosition.textAbove, .textBelow] {
+            editor.setLayoutForAllSteps(p)
+            print("Set all to \(p.rawValue): \(layouts()); shown as \(editor.doc.guide.layoutForAllSteps?.displayName ?? "Mixed")")
+        }
+
+        let step = editor.selectedStepID
+        editor.tool = .rectangle
         editor.select(step: EditorState.overviewID)
         await pause(1)
         dump(window, "Overview")
+        editor.select(step: step)
+        editor.tool = .rectangle
+        editor.select(step: editor.doc.guide.steps.first?.id)
+        print("\nTool after moving to another step: \(editor.tool.label)")
+        await pause(0.7)
+        dump(window, "Back on a step")
 
         // Everything in the header and footer settings, as the PDF preview's popover shows them.
         var hf = HeaderFooter()

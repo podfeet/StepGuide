@@ -5,10 +5,10 @@ struct InspectorView: View {
 
     var body: some View {
         Form {
-            if editor.selectedAnnotation == nil, let kind = editor.tool.kind {
+            if editor.currentStep != nil, editor.selectedAnnotation == nil, let kind = editor.tool.kind {
                 NewAnnotationStyleSection(kind: kind)
             }
-            if editor.tool == .crop {
+            if editor.currentStep != nil, editor.tool == .crop {
                 Section {
                     Label(editor.selectedImageID != nil && (editor.currentStep?.canvas.images.count ?? 0) > 1
                           ? "Drag across the selected image to crop just that image."
@@ -331,7 +331,13 @@ struct DocumentInspector: View {
             }
         }
         Section("Layout for All Steps") {
-            Button("Swap Text and Image Position") { editor.swapMediaPosition(all: true) }
+            let layout = editor.doc.guide.layoutForAllSteps
+            Picker("Layout", selection: Binding(get: { layout }, set: { if let p = $0 { editor.setLayoutForAllSteps(p) } })) {
+                if layout == nil { Text("Mixed").tag(MediaPosition?.none) }
+                ForEach(MediaPosition.allCases, id: \.self) { Text($0.displayName).tag(MediaPosition?.some($0)) }
+            }
+            .help("Put the text above or below the image in every step")
+            .disabled(editor.doc.guide.steps.isEmpty)
         }
     }
 }

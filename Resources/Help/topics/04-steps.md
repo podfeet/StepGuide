@@ -26,4 +26,4 @@ Click **Overview** at the top of the sidebar to give the guide a title and a des
 
 ## Text above or below the picture
 
-Each step shows its instructions above its picture. To put them below instead, change **Layout** in the step's inspector, or choose **Step ▸ Swap Text and Image Position**. To change every step at once, choose **Swap Text and Image Position for All Steps**.
+Each step shows its instructions above its picture. To put them below instead, change **Layout** in the step's inspector, or choose **Step ▸ Swap Text and Image Position**. To change every step at once, click **Overview** and choose from **Layout for All Steps** in the right sidebar, or use **Step ▸ Layout for All Steps**. The sidebar says **Mixed** if your steps differ.

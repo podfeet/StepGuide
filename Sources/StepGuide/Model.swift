@@ -331,6 +331,17 @@ struct Guide: Codable, Equatable {
     var formatVersion = 1
 
     /// "1", "2", "2.1"… for each numbered step.
+    /// Where the text goes when every step with a picture agrees, or nil when they differ. Steps
+    /// without a picture look the same either way, so they count only if no step has one.
+    var layoutForAllSteps: MediaPosition? {
+        let pictured = steps.filter { !$0.canvas.images.isEmpty }
+        let layouts = Set((pictured.isEmpty ? steps : pictured).map(\.mediaPosition))
+        return layouts.count > 1 ? nil : layouts.first ?? .textAbove
+    }
+
+    /// A step's number as it's shown: "1." for a step, "1.1" for a sub-step.
+    static func displayNumber(_ label: String) -> String { label.contains(".") ? label : label + "." }
+
     func numberLabels() -> [UUID: String] {
         var result: [UUID: String] = [:]
         var counters: [Int] = []

@@ -4,7 +4,7 @@ Summary: Draw arrows, boxes, ovals, highlights, text, numbered counters and blur
 
 ![The toolbar. The tools are in the middle, from Select to Crop.](images/toolbar.png)
 
-Choose a tool from the middle of the toolbar, or press its key. The keys work anywhere in the window except while you're typing.
+Choose a tool from the middle of the toolbar, or press its key. The keys work anywhere in the window except while you're typing. The tools appear when a step is selected, and each time you go to another step you start with **Select**.
 
 - **Select** (V): Select, move and resize pictures and annotations
 - **Arrow** (A): Drag from the arrow's tail to its point

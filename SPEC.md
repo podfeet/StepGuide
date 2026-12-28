@@ -13,7 +13,7 @@ clarify-it.com). Part 1 lists what the original did. Part 2 describes the new ap
 - A document has a **Subject** (title), a **description** and an ordered list of **steps**.
 - Each step has a **title**, **rich text** (paragraphs, numbered lists, links, inline and
   block code, indent and outdent), and **one or more images** on a shared canvas.
-- Steps can be **nested** (Format ▸ Indent, ⌘]). With auto-numbering they show as 1, 2, 2.1, 2.2…
+- Steps can be **nested** (Format ▸ Indent, ⌘]). With auto-numbering they show as 1., 2., 2.1, 2.2…
 - Steps are reordered by dragging them in the sidebar.
 - The default step title is the captured window's title (for example "All Contacts (3 cards)").
 - Text sits **above or below** the image per step ("Swap step media position"). This also works

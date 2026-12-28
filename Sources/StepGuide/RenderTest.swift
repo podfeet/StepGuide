@@ -105,6 +105,18 @@ enum RenderTest {
                 print(name, landscape ? "landscape" : "portrait", pdf.pageCount, "pages")
             }
         }
+        // Setting the layout moves the text to the other side of the picture in the exports.
+        for p in MediaPosition.allCases {
+            var d = GuideDocument(); d.images = doc.images
+            var s = doc.guide.steps[2]; s.text = "INSTRUCTIONS"; s.mediaPosition = p
+            d.guide.steps = [s]
+            let html = Exporter.html(d)
+            let textFirst = html.range(of: "INSTRUCTIONS")!.lowerBound < html.range(of: "<figure>")!.lowerBound
+            let page = PDFDocument(data: Exporter.pdf(d, options: .init()))?.page(at: 0)
+            let y = page.flatMap { pg in pg.string.map { pg.characterBounds(at: ($0 as NSString).range(of: "INSTRUCTIONS").location).minY } } ?? 0
+            // PDF pages measure from the bottom: text over the 400-point picture is near the top.
+            if textFirst != (p == .textAbove) || (y > 500) != (p == .textAbove) { print("FAILED: layout \(p), y \(y)"); ok = false }
+        }
         if HeaderFooter.decode(full.encoded) != full { print("FAILED: settings don't survive saving"); ok = false }
         if HeaderFooter.decode(Data("{\"number\":\"footerLeft\"}".utf8)).title != .headerLeft { print("FAILED: missing options"); ok = false }
         print(ok ? "OK" : "FAILED")
