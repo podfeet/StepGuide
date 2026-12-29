@@ -17,17 +17,7 @@ enum AccessibilityCheck {
         for w in NSApp.windows where w.isVisible { w.close() }
         guard let png = try? Data(contentsOf: image) else { print("Can't read \(image.path)"); return }
 
-        final class Box { var doc = GuideDocument() }
-        let box = Box()
-        let editor = EditorState()
-        let host = NSHostingController(rootView: DocumentView(
-            document: Binding(get: { box.doc }, set: { box.doc = $0 }), fileURL: nil, editor: editor))
-        host.sceneBridgingOptions = .all
-        let window = SampleWindow(contentViewController: host)
-        window.toolbarStyle = .unified
-        window.setContentSize(NSSize(width: 1240, height: 800))
-        window.orderBack(nil)
-        await pause(1.5)
+        let (window, editor) = await sampleWindow()
         dump(window, "New guide, no steps")
 
         editor.document.wrappedValue.guide.subject = "Sample guide"
@@ -181,6 +171,93 @@ enum AccessibilityCheck {
     private static func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
 
     /// Presses Tab, then Shift-Tab, starting on the canvas, and prints where each press goes.
+    private static func sampleWindow() async -> (NSWindow, EditorState) {
+        final class Box { var doc = GuideDocument() }
+        let box = Box()
+        let editor = EditorState()
+        let host = NSHostingController(rootView: DocumentView(
+            document: Binding(get: { box.doc }, set: { box.doc = $0 }), fileURL: nil, editor: editor))
+        host.sceneBridgingOptions = .all
+        let window = SampleWindow(contentViewController: host)
+        window.toolbarStyle = .unified
+        window.setContentSize(NSSize(width: 1240, height: 800))
+        window.orderBack(nil)
+        await pause(1.5)
+        return (window, editor)
+    }
+
+    /// Tab, Shift-Tab, Return and pasting in the alt text box, and that the instructions still take them.
+    static func altText(image: URL) async {
+        NSApp.setActivationPolicy(.accessory)
+        for w in NSApp.windows where w.isVisible { w.close() }
+        guard let png = try? Data(contentsOf: image) else { print("Can't read \(image.path)"); return }
+        let (window, editor) = await sampleWindow()
+        editor.receive(CapturedImage(data: png, title: "With a picture"), intent: .newStep)
+        await pause(1.5)
+        window.makeKey()
+        func box(_ label: String, in view: NSView? = nil) -> MarkdownTextView? {
+            guard let view = view ?? window.contentView else { return nil }
+            if let t = view as? MarkdownTextView, t.accessibilityLabel()?.hasPrefix(label) == true { return t }
+            for v in view.subviews { if let t = box(label, in: v) { return t } }
+            return nil
+        }
+        func press(_ key: String, code: UInt16, shift: Bool = false) async {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: shift ? .shift : [],
+                                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                            context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code) {
+                    NSApp.sendEvent(e)
+                }
+            }
+            await pause(0.2)
+        }
+        var ok = true
+        func check(_ what: String, _ good: Bool, _ detail: String) {
+            print(good ? "ok:" : "FAILED:", what, "|", detail)
+            if !good { ok = false }
+        }
+        for position in [MediaPosition.textBelow, .textAbove] {
+            editor.updateStep { $0.mediaPosition = position }
+            editor.documentDidChange()
+            await pause(0.8)
+            guard let alt = box("Alt text") else { check("find the alt text box", false, "\(position)"); continue }
+            func start(_ text: String) {
+                alt.string = text
+                alt.didChangeText()
+                editor.documentDidChange()   // The sample binding doesn't report its own changes.
+                window.makeFirstResponder(alt)
+                alt.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
+            }
+            start("A menu")
+            await press("\t", code: 48)
+            check("Tab leaves, \(position)", window.firstResponder !== alt && window.firstResponder !== window && alt.string == "A menu", "\(alt.string.debugDescription), focus \(focus(window))")
+            start("A menu")
+            await press("\u{19}", code: 48, shift: true)
+            check("Shift-Tab leaves, \(position)", window.firstResponder !== alt && window.firstResponder !== window && alt.string == "A menu", "\(alt.string.debugDescription), focus \(focus(window))")
+            start("A menu")
+            await press("\r", code: 36)
+            check("Return adds nothing, \(position)", window.firstResponder === alt && alt.string == "A menu", alt.string.debugDescription)
+            for (pasted, want) in [("one\n\ttwo\n", "one two"), (" and more", " and more"), ("\n", "")] {
+                start("A menu")
+                let pasteboard = NSPasteboard.withUniqueName()
+                pasteboard.clearContents()
+                pasteboard.setString(pasted, forType: .string)
+                _ = alt.readSelection(from: pasteboard)
+                pasteboard.releaseGlobally()
+                check("paste \(pasted.debugDescription)", alt.string == "A menu" + want && editor.currentStep?.altText == alt.string, alt.string.debugDescription)
+            }
+            guard let text = box("Step instructions") else { check("find the instructions", false, "\(position)"); continue }
+            window.makeFirstResponder(text)
+            text.string = "1. One"
+            text.didChangeText()
+            text.setSelectedRange(NSRange(location: 6, length: 0))
+            await press("\r", code: 36)
+            check("Return in the instructions starts an item", text.string == "1. One\n2. ", text.string.debugDescription)
+        }
+        print(ok ? "OK" : "FAILED")
+        window.makeFirstResponder(nil)
+    }
+
     private static func tabCheck(_ window: NSWindow, _ editor: EditorState, _ title: String) async {
         window.makeKey()   // Key presses only reach the key window.
         func findCanvasImage(_ e: Any, _ depth: Int = 0) -> NSObject? {

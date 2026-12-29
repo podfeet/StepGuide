@@ -6,6 +6,8 @@ Summary: Alt text describes each picture for people who can't see it. StepGuide 
 
 Screen readers such as VoiceOver read alt text aloud in your HTML and Markdown exports. Every step's picture should have it.
 
+Alt text stays on one line. In its box, Tab and ⇧Tab go to the next and previous fields, and Return does nothing.
+
 ## Writing alt text
 
 Type it in the **Alt Text** field under the picture. Describe what the picture shows and why it matters to this step, in a sentence or two. The field grows as you type.

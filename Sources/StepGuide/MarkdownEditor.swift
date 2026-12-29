@@ -73,6 +73,15 @@ struct MarkdownEditor: NSViewRepresentable {
             tv.restyle()
             tv.invalidateIntrinsicContentSize()
         }
+
+        /// Alt text stays on one line: line breaks and tabs in what's pasted or dropped become spaces.
+        func textView(_ tv: NSTextView, shouldChangeTextIn range: NSRange, replacementString new: String?) -> Bool {
+            let breaks = CharacterSet.newlines.union(CharacterSet(charactersIn: "\t"))
+            guard !parent.markdown, let new, new.rangeOfCharacter(from: breaks) != nil else { return true }
+            let clean = new.components(separatedBy: breaks).filter { !$0.isEmpty }.joined(separator: " ")
+            if !clean.isEmpty || range.length > 0 { tv.insertText(clean, replacementRange: range) }
+            return false
+        }
     }
 }
 
@@ -181,10 +190,18 @@ final class MarkdownTextView: NSTextView {
         let new = "[\(label)](https://)"
         replace(r, with: new, select: NSRange(location: r.location + (label as NSString).length + 3, length: 8))
     }
+    /// In the alt text box, Tab and Shift-Tab go to the next and previous fields.
+    override func insertTab(_ sender: Any?) {
+        if markdown { super.insertTab(sender) } else { window?.selectKeyView(following: self) }
+    }
+    override func insertBacktab(_ sender: Any?) {
+        if markdown { super.insertBacktab(sender) } else { window?.selectKeyView(preceding: self) }
+    }
+
     /// Return in a list item starts the next item ("2. " after "1. ", "- " after "- ").
     /// Return on an empty item ends the list, removing the marker.
     override func insertNewline(_ sender: Any?) {
-        guard markdown else { return super.insertNewline(sender) }
+        guard markdown else { return }   // Alt text stays on one line.
         let ns = string as NSString
         let sel = selectedRange()
         let lineStart = ns.lineRange(for: NSRange(location: sel.location, length: 0)).location

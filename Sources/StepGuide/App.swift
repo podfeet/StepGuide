@@ -112,6 +112,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        // Development: StepGuide --alt-text-test <image> checks the keys in the alt text box.
+        if let i = args.firstIndex(of: "--alt-text-test"), args.count > i + 1 {
+            let image = URL(fileURLWithPath: args[i + 1])
+            Task { @MainActor in
+                await AccessibilityCheck.altText(image: image)
+                exit(0)
+            }
+            return
+        }
         HotKeyCenter.shared.onPress = { Task { @MainActor in CaptureRouter.shared.hotKeyPressed() } }
         HotKeyCenter.shared.register()
     }
