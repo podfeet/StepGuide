@@ -135,7 +135,7 @@ struct DocumentView: View {
                 .pickerStyle(.segmented)
                 .labelStyle(.iconOnly)
                 .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
-                .accessibilityLabel("Annotation tool")
+                .accessibilityLabel("Annotation tools")
                 .tourStop(.tools, editor, edge: .bottom)
             }
         }
