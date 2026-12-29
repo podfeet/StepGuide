@@ -37,6 +37,18 @@ enum RenderTest {
             // The largest image width chosen in a preview.
             try Exporter.html(doc, maxImageWidth: 144).write(to: output.appendingPathComponent("guide-2in.html"), atomically: true, encoding: .utf8)
             try Exporter.pdf(doc, options: .init(maxImageWidth: 144)).write(to: output.appendingPathComponent("guide-2in.pdf"))
+            // What Copy to Clipboard copies, using a clipboard of its own.
+            let copied = MainActor.assumeIsolated { () -> [String]? in
+                let pasteboard = NSPasteboard.withUniqueName()
+                defer { pasteboard.releaseGlobally() }
+                guard ClipboardExport.copy(doc, to: pasteboard), let html = pasteboard.string(forType: .html),
+                      let text = pasteboard.string(forType: .string) else { return nil }
+                return [html, text]
+            }
+            if let copied {
+                try copied[0].write(to: output.appendingPathComponent("clipboard.html"), atomically: true, encoding: .utf8)
+                try copied[1].write(to: output.appendingPathComponent("clipboard.txt"), atomically: true, encoding: .utf8)
+            } else { print("FAILED: nothing copied") }
             print("Numbers:", doc.guide.steps.map { doc.guide.numberLabels()[$0.id] ?? "-" })
             print("OK")
         } catch {

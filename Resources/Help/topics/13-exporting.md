@@ -1,6 +1,6 @@
 # Exporting
 Section: Sharing
-Summary: Share a guide as a PDF, a web page (a folder or a single file), Markdown, or one annotated picture. Preview the PDF or web page before saving.
+Summary: Share a guide as a PDF, a web page (a folder or a single file), Markdown, or one annotated picture, or copy it to paste into an email. Preview the PDF or web page before saving.
 
 ![The PDF preview, with page settings at the top.](images/export-preview.png)
 
@@ -11,6 +11,7 @@ Choose **File ▸ Export**, or click the **Export** button in the toolbar:
 - **Export as HTML Folder…** saves a folder with `index.html` and an `images` folder. It's small and easy to edit, or to post to a website such as WordPress.
 - **Export as Single HTML File…** saves one file with the pictures inside it. It's easy to send, but large.
 - **Export as Markdown…** saves a folder with a Markdown file and its pictures.
+- **Copy to Clipboard** copies the whole guide, with its pictures and their alt text, to paste into an email or a document. Apps that take only text get the words without the pictures.
 - **Copy Step Image** (⌥⌘C) and **Save Step Image…** give you just the current step's annotated picture.
 
 ## PDF and HTML settings
@@ -40,4 +41,4 @@ The first page already shows the guide's title in large type, so the header star
 
 ## Alt text
 
-HTML and Markdown exports warn you if any step is missing alt text. See [Alt Text](help:alt-text).
+HTML and Markdown exports, and Copy to Clipboard, warn you if any step is missing alt text. See [Alt Text](help:alt-text).

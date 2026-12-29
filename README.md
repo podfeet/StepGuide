@@ -79,7 +79,8 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
   presets, "use for new", and "apply to all".
 - Export: PDF; HTML as a folder (index.html plus an images folder, small and easy to edit or post
   to WordPress) or as one self-contained file (images embedded as base64 text, so large); a
-  Markdown folder; and the single annotated image (copy or save). Preview PDF and Preview HTML show the result before saving. Settings
+  Markdown folder; the whole guide copied to the clipboard, to paste into an email or a document;
+  and the single annotated image (copy or save). Preview PDF and Preview HTML show the result before saving. Settings
   (also in the preview window): portrait or landscape PDF pages, and keeping each step's image on the
   same page as its text. The preview also has a largest image width, for that export only. PDF headers and footers can show the guide title, page
   number (1, Page 1, 1 of 5, Page 1 of 5), your own text and an icon, each left, center or right.

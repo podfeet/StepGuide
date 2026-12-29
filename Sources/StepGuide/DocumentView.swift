@@ -181,6 +181,8 @@ struct ExportMenuItems: View {
         Button("Export as Single HTML File…") { Exporter.run(.html, editor: editor) }
             .help("One file with the images inside it, easy to send but large")
         Button("Export as Markdown…") { Exporter.run(.markdown, editor: editor) }
+        Button("Copy to Clipboard") { ClipboardExport.run(editor: editor) }
+            .help("Copy the whole guide with its pictures, to paste into an email or a document")
         Divider()
         Button("Copy Step Image") { editor.copyStepImage() }.disabled(editor.currentStep == nil)
         Button("Save Step Image…") { editor.saveStepImage() }.disabled(editor.currentStep == nil)
