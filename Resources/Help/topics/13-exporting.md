@@ -15,11 +15,13 @@ Choose **File ▸ Export**, or click the **Export** button in the toolbar:
 
 ## PDF and HTML settings
 
-These are in the preview window and in [Settings](help:settings):
+At the top of the preview window:
 
 - **PDF page**: Portrait or Landscape.
 - **Keep each step's image on the same page as its text** starts a new page rather than splitting a step across two.
-- **Largest image width** limits how wide pictures are shown, in the PDF and the web page. Drag the slider from 2 inches up to **Page**, which lets pictures be as wide as the page.
+- **Largest image width** limits how wide pictures are shown, in the PDF and the web page. Drag the slider from 2 inches up to **Page width**, which lets pictures be as wide as the page. It applies only to what you save from that preview, and each preview starts at the page width.
+
+StepGuide remembers the first two for every guide, and they're also in [Settings](help:settings).
 
 ## Headers and footers in PDFs
 

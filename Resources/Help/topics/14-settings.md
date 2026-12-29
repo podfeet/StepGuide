@@ -18,7 +18,7 @@ Choose **StepGuide ▸ Settings…** (⌘,).
 
 ## Export
 
-Page orientation, keeping steps together, and the largest image width. See [Exporting](help:exporting).
+Page orientation and keeping steps together, for PDFs. The largest image width is in the preview window instead, so you can choose it for each export. See [Exporting](help:exporting).
 
 ## PDF Header and Footer
 

@@ -7,18 +7,11 @@ enum ExportFormat { case pdf, html, htmlFolder, markdown }
 
 @MainActor
 enum Exporter {
-    static func run(_ format: ExportFormat, editor: EditorState) {
+    /// maxImageWidth is the preview's choice, in points; 0 leaves images at their own size.
+    static func run(_ format: ExportFormat, editor: EditorState, maxImageWidth: CGFloat = 0) {
         let doc = editor.doc
         let guide = doc.guide
-        let missing = guide.steps.filter(\.isMissingAltText)
-        if !missing.isEmpty, format != .pdf {
-            let alert = NSAlert()
-            alert.messageText = "\(missing.count) step\(missing.count == 1 ? " has" : "s have") no alt text"
-            alert.informativeText = "People using screen readers won't know what those images show. Add it in the field under each step's image, or use Draft Alt Text in the guide's inspector (click Overview in the sidebar)."
-            alert.addButton(withTitle: "Export Anyway")
-            alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-        }
+        guard format == .pdf || confirmMissingAltText(in: guide) else { return }
 
         let baseName = safeName(guide.subject.isEmpty ? (editor.fileURL?.deletingPathExtension().lastPathComponent ?? "Guide") : guide.subject)
         let panel = NSSavePanel()
@@ -33,10 +26,13 @@ enum Exporter {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             switch format {
-            case .pdf: try pdf(doc).write(to: url)
-            case .html: try html(doc).write(to: url, atomically: true, encoding: .utf8)
+            case .pdf:
+                var options = PDFOptions.current
+                options.maxImageWidth = maxImageWidth
+                try pdf(doc, options: options).write(to: url)
+            case .html: try html(doc, maxImageWidth: maxImageWidth).write(to: url, atomically: true, encoding: .utf8)
             case .markdown: try markdown(doc, to: url)
-            case .htmlFolder: try htmlFolder(doc, to: url)
+            case .htmlFolder: try htmlFolder(doc, to: url, maxImageWidth: maxImageWidth)
             }
             NSSound(named: "Glass")?.play()
             let shown: URL = switch format {
@@ -49,6 +45,18 @@ enum Exporter {
         } catch {
             NSAlert(error: error).runModal()
         }
+    }
+
+    /// Warns about steps without alt text. False if the export was cancelled.
+    static func confirmMissingAltText(in guide: Guide) -> Bool {
+        let missing = guide.steps.filter(\.isMissingAltText)
+        if missing.isEmpty { return true }
+        let alert = NSAlert()
+        alert.messageText = "\(missing.count) step\(missing.count == 1 ? " has" : "s have") no alt text"
+        alert.informativeText = "People using screen readers won't know what those images show. Add it in the field under each step's image, or use Draft Alt Text in the guide's inspector (click Overview in the sidebar)."
+        alert.addButton(withTitle: "Export Anyway")
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     static func safeName(_ s: String) -> String {
@@ -64,7 +72,7 @@ enum Exporter {
         return out
     }
 
-    private static func heading(_ step: Step, numbers: [UUID: String], guide: Guide) -> String {
+    static func heading(_ step: Step, numbers: [UUID: String], guide: Guide) -> String {
         let n = guide.autoNumber ? numbers[step.id].map { Guide.displayNumber($0) + " " } ?? "" : ""
         return n + (step.title.isEmpty ? "Untitled step" : step.title)
     }
@@ -98,7 +106,7 @@ enum Exporter {
     // MARK: HTML (one self-contained file)
 
     /// index.html plus images/step-NN.png.
-    static func htmlFolder(_ doc: GuideDocument, to folder: URL) throws {
+    static func htmlFolder(_ doc: GuideDocument, to folder: URL, maxImageWidth: CGFloat = 0) throws {
         let imagesDir = folder.appendingPathComponent("images")
         try FileManager.default.createDirectory(at: imagesDir, withIntermediateDirectories: true)
         let pngs = stepImages(doc)
@@ -109,11 +117,11 @@ enum Exporter {
             try png.write(to: imagesDir.appendingPathComponent(name))
             names[step.id] = "images/" + name
         }
-        try html(doc, imagePaths: names).write(to: folder.appendingPathComponent("index.html"), atomically: true, encoding: .utf8)
+        try html(doc, imagePaths: names, maxImageWidth: maxImageWidth).write(to: folder.appendingPathComponent("index.html"), atomically: true, encoding: .utf8)
     }
 
     /// With imagePaths, images are linked files; without, they're embedded as base64 text.
-    static func html(_ doc: GuideDocument, imagePaths: [UUID: String]? = nil) -> String {
+    static func html(_ doc: GuideDocument, imagePaths: [UUID: String]? = nil, maxImageWidth: CGFloat = 0) -> String {
         let guide = doc.guide
         let numbers = guide.numberLabels()
         let pngs = imagePaths == nil ? stepImages(doc) : [:]
@@ -131,8 +139,7 @@ enum Exporter {
             if let src {
                 let size = step.canvas.size
                 // Same size limit as PDFs: points and CSS pixels match.
-                let limit = UserDefaults.standard.double(forKey: "exportMaxImageWidth")
-                let w = limit > 0 ? min(size.width, limit) : size.width
+                let w = maxImageWidth > 0 ? min(size.width, maxImageWidth) : size.width
                 let h = size.height * w / max(size.width, 1)
                 figure = "<figure><img src=\"\(src)\" width=\"\(Int(w))\" height=\"\(Int(h))\" alt=\"\(MarkdownParser.escapeHTML(step.altText))\"></figure>\n"
             }
@@ -173,7 +180,7 @@ enum Exporter {
 
     // MARK: PDF (US Letter, drawn directly with Core Graphics)
 
-    /// Settings ▸ Export.
+    /// Settings ▸ Export, apart from maxImageWidth, which is chosen in each preview.
     struct PDFOptions {
         /// Start a step on a new page rather than split its text from its image.
         var keepStepsTogether = true
@@ -188,7 +195,6 @@ enum Exporter {
             let d = UserDefaults.standard
             return PDFOptions(keepStepsTogether: d.object(forKey: "pdfKeepStepsTogether") as? Bool ?? true,
                               landscape: d.bool(forKey: "pdfLandscape"),
-                              maxImageWidth: CGFloat(d.double(forKey: "exportMaxImageWidth")),
                               headerFooter: HeaderFooter.decode(d.data(forKey: HeaderFooter.key)),
                               icon: d.data(forKey: HeaderFooter.iconKey))
         }

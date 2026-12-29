@@ -39,7 +39,8 @@ struct ExportPreviewView: View {
     }
     @AppStorage("pdfKeepStepsTogether") private var keepTogether = true
     @AppStorage("pdfLandscape") private var landscape = false
-    @AppStorage("exportMaxImageWidth") private var maxImageWidth = 0.0
+    /// For this preview only: not saved, so it can't quietly shrink the images in later exports.
+    @State private var maxImageWidth = 0.0
     @AppStorage(HeaderFooter.key) private var headerFooter: Data?
     @AppStorage(HeaderFooter.iconKey) private var icon: Data?
     @State private var showHeaderFooter = false
@@ -57,17 +58,22 @@ struct ExportPreviewView: View {
         }
     }
 
+    @ViewBuilder private var settingsControls: some View {
+        ExportSettingsControls(format: format)
+        MaxImageWidthSlider(maxImageWidth: $maxImageWidth)
+    }
+
     @ViewBuilder private var saveButtons: some View {
         Button("Refresh") { snapshot = editor.doc }
             .help("Show changes made to the guide since this preview opened")
         if format == .pdf {
-            Button("Save…") { Exporter.run(.pdf, editor: editor) }
+            Button("Save…") { Exporter.run(.pdf, editor: editor, maxImageWidth: maxImageWidth) }
                 .keyboardShortcut("s", modifiers: .command)
                 .buttonStyle(.borderedProminent)
         } else {
-            Button("Save Single File…") { Exporter.run(.html, editor: editor) }
+            Button("Save Single File…") { Exporter.run(.html, editor: editor, maxImageWidth: maxImageWidth) }
                 .help("One file with the images inside it")
-            Button("Save Folder…") { Exporter.run(.htmlFolder, editor: editor) }
+            Button("Save Folder…") { Exporter.run(.htmlFolder, editor: editor, maxImageWidth: maxImageWidth) }
                 .keyboardShortcut("s", modifiers: .command)
                 .buttonStyle(.borderedProminent)
                 .help("index.html and an images folder")
@@ -78,9 +84,9 @@ struct ExportPreviewView: View {
         VStack(spacing: 0) {
             // One row when the window is wide enough; otherwise the buttons go on a second row.
             ViewThatFits(in: .horizontal) {
-                HStack { ExportSettingsControls(format: format); headerFooterButton; Spacer(minLength: 16); saveButtons }
+                HStack { settingsControls; headerFooterButton; Spacer(minLength: 16); saveButtons }
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack { ExportSettingsControls(format: format) }
+                    HStack { settingsControls }
                     HStack { headerFooterButton; Spacer(); saveButtons }
                 }
             }
@@ -94,7 +100,7 @@ struct ExportPreviewView: View {
                                                                           headerFooter: HeaderFooter.decode(headerFooter), icon: icon)))
                     .accessibilityLabel("PDF preview")
             default:
-                HTMLPreview(html: { _ = maxImageWidth; return Exporter.html(snapshot) }())
+                HTMLPreview(html: Exporter.html(snapshot, maxImageWidth: maxImageWidth))
                     .accessibilityLabel("HTML preview")
             }
         }
@@ -129,7 +135,6 @@ struct ExportSettingsControls: View {
     var format: ExportFormat? = nil
     @AppStorage("pdfKeepStepsTogether") private var keepTogether = true
     @AppStorage("pdfLandscape") private var landscape = false
-    @AppStorage("exportMaxImageWidth") private var maxImageWidth = 0.0
 
     var body: some View {
         if format == nil || format == .pdf {
@@ -144,12 +149,11 @@ struct ExportSettingsControls: View {
                 .help("Keep each step's image on the same page as its text")
                 .fixedSize()
         }
-        MaxImageWidthSlider(maxImageWidth: $maxImageWidth)
     }
 }
 
 /// The largest image width, in inches. The far right end means "as wide as the page" (stored as 0).
-/// The setting is saved a moment after the slider stops moving, so the preview isn't redrawn
+/// The width is applied a moment after the slider stops moving, so the preview isn't redrawn
 /// for every step of a drag.
 private struct MaxImageWidthSlider: View {
     @Binding var maxImageWidth: Double
@@ -175,7 +179,7 @@ private struct MaxImageWidthSlider: View {
             }
         }
         .fixedSize()
-        .help("Images wider than this are scaled down in PDF and HTML exports. Smaller images are never enlarged.")
+        .help("Images wider than this are scaled down when you save from this preview. Smaller images are never enlarged.")
         .onAppear { inches = maxImageWidth > 0 ? min(max(maxImageWidth / 72, Self.range.lowerBound), Self.range.upperBound) : Self.range.upperBound }
         .onChange(of: inches) {
             let points = inches >= Self.range.upperBound ? 0 : inches * 72

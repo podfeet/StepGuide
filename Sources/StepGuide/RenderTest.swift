@@ -34,6 +34,9 @@ enum RenderTest {
             try Exporter.html(doc).write(to: output.appendingPathComponent("guide.html"), atomically: true, encoding: .utf8)
             try Exporter.markdown(doc, to: output.appendingPathComponent("markdown"))
             try Exporter.htmlFolder(doc, to: output.appendingPathComponent("html-folder"))
+            // The largest image width chosen in a preview.
+            try Exporter.html(doc, maxImageWidth: 144).write(to: output.appendingPathComponent("guide-2in.html"), atomically: true, encoding: .utf8)
+            try Exporter.pdf(doc, options: .init(maxImageWidth: 144)).write(to: output.appendingPathComponent("guide-2in.pdf"))
             print("Numbers:", doc.guide.steps.map { doc.guide.numberLabels()[$0.id] ?? "-" })
             print("OK")
         } catch {

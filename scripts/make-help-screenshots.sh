@@ -13,7 +13,7 @@ scripts/build-app.sh
 open -n -W build/StepGuide.app --args -ApplePersistenceIgnoreState YES \
   -hotKeyCode 21 -hotKeyModifiers 768 -hotKeyCharacter 4 \
   -pdfHeaderFooter '<>' -pdfHeaderFooterIcon '<>' -pdfLandscape NO \
-  -pdfKeepStepsTogether YES -exportMaxImageWidth 0 \
+  -pdfKeepStepsTogether YES \
   -showWelcomeAtLaunch YES \
   --help-screenshots "$PWD/Resources/Help/images" "$@"
 scripts/build-app.sh >/dev/null   # Copy the new pictures into the app.
