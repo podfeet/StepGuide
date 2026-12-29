@@ -126,6 +126,7 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
+            Button("New Practice Guide") { Tour.openPracticeGuide(newDocument) }
             Divider()
             Button("Capture New Step") { editor?.capture(.interactive, intent: .newStep) }
                 .keyboardShortcut(KeyEquivalent(Character(hotKey.character)), modifiers: hotKey.eventModifiers)

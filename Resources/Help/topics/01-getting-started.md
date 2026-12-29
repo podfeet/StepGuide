@@ -20,6 +20,8 @@ StepGuide opens with a welcome window. Click **Take the Tour** and a practice gu
 
 If you'd rather not see the welcome window, turn off **Show this window when StepGuide opens**. To see it again, choose **Help ▸ Welcome to StepGuide**. **Help ▸ Take the Tour** starts the tour at any time.
 
+To experiment without the tour, choose **File ▸ New Practice Guide**. You get a fresh copy each time, so change anything you like.
+
 ## Make your first guide
 
 1. Choose **File ▸ New** (⌘N).

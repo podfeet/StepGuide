@@ -149,6 +149,16 @@ enum AccessibilityCheck {
             await pause(1.2)
         }
         check("the tour ended", editor.tour == nil && visible("Popover") == nil)
+
+        // File ▸ New Practice Guide: another fresh copy, without the tour.
+        editor.document.wrappedValue.guide.subject = "Changed"
+        let file = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.items.contains { $0.title == "New Practice Guide" } }
+        print("File menu:", file?.items.map { $0.isSeparatorItem ? "-" : $0.title } ?? [])
+        if let file, let i = file.items.firstIndex(where: { $0.title == "New Practice Guide" }) { file.performActionForItem(at: i) }
+        await pause(2.5)
+        let fresh = CaptureRouter.shared.activeEditor
+        check("a new practice guide opened", fresh !== editor && fresh?.doc.guide.subject == "Practice Guide" && fresh?.doc.guide.steps.count == 3)
+        check("without the tour", fresh?.tour == nil && visible("Popover") == nil)
         print(ok ? "OK" : "FAILED")
     }
 

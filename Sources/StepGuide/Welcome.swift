@@ -29,7 +29,7 @@ struct WelcomeView: View {
                 choice("Take the Tour", "See how it works in a practice guide", "hand.point.up.left") { Tour.start(newDocument) }
                     .keyboardShortcut(.defaultAction)
                 choice("New Guide", "Start with an empty guide", "plus") {
-                    DispatchQueue.main.async { newDocument(GuideDocument()) }   // See Tour.start.
+                    DispatchQueue.main.async { newDocument(GuideDocument()) }   // See Tour.openPracticeGuide.
                 }
                 choice("Open a Guide…", "Choose one you've saved", "folder") { NSDocumentController.shared.openDocument(nil) }
                 choice("StepGuide Help", "Read how to do things", "questionmark.circle") { openWindow(id: "help") }
@@ -119,8 +119,13 @@ enum Tour: Int, CaseIterable {
 
     /// Opens a new practice guide and begins the tour in it.
     @MainActor static func start(_ newDocument: NewDocumentAction) {
+        openPracticeGuide(newDocument, withTour: true)
+    }
+
+    /// Opens a new practice guide. Each one is a fresh, unsaved copy.
+    @MainActor static func openPracticeGuide(_ newDocument: NewDocumentAction, withTour: Bool = false) {
         let practice = practiceGuide()
-        pendingStepID = practice.guide.steps.first?.id
+        pendingStepID = withTour ? practice.guide.steps.first?.id : nil
         // After the click is finished: a window made during it gets a squeezed toolbar.
         DispatchQueue.main.async { newDocument(practice) }
     }
