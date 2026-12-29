@@ -15,7 +15,7 @@ struct DocumentView: View {
 
     var body: some View {
         let _ = editor.attach($document, fileURL: fileURL)
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $editor.sidebar) {
             StepSidebar(editor: editor)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
         } detail: {
@@ -28,6 +28,7 @@ struct DocumentView: View {
             }
             .inspector(isPresented: $editor.showInspector) {
                 InspectorView(editor: editor)
+                    .tourStop(.inspector, editor, edge: .leading, anchor: .point(UnitPoint(x: 0, y: 0.2)))
                     .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
             }
         }
@@ -36,12 +37,23 @@ struct DocumentView: View {
         .focusedSceneValue(\.editor, editor)
         .background(WindowReader { [editor] w in
             editor.window = w
-            if let w { WindowSizer.attach(w) }
+            if let w {
+                WindowSizer.attach(w)
+                WelcomeView.close()
+            }
         })
         .onAppear {
             installToolKeyMonitor()
             CaptureRouter.shared.activeEditor = editor
             if document.guide.steps.isEmpty { editor.selectedStepID = EditorState.overviewID }
+            if let id = Tour.pendingStepID, id == document.guide.steps.first?.id {
+                Tour.pendingStepID = nil
+                // Once the window has its toolbar and final size.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    editor.showTour(.capture)
+                }
+            }
         }
         .onDisappear {
             if let toolKeyMonitor { NSEvent.removeMonitor(toolKeyMonitor) }
@@ -89,6 +101,7 @@ struct DocumentView: View {
                 editor.capture(.interactive, intent: .newStep)
             }
             .accessibilityLabel("Capture")
+            .tourStop(.capture, editor, edge: .bottom)
             .help("Capture a screenshot as a new step (\(HotKey.current.display)). Drag out an area, or press Space and click a window. Click and hold for more options.")
 
             Picker(selection: $editor.captureDelay) {
@@ -123,6 +136,7 @@ struct DocumentView: View {
                 .labelStyle(.iconOnly)
                 .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
                 .accessibilityLabel("Annotation tool")
+                .tourStop(.tools, editor, edge: .bottom)
             }
         }
 
@@ -144,6 +158,7 @@ struct DocumentView: View {
                 }
             }
             .help("Export the guide")
+            .tourStop(.export, editor, edge: .bottom)
 
             Button { editor.showInspector.toggle() } label: {
                 Label("Inspector", systemImage: "sidebar.right")
@@ -251,6 +266,13 @@ struct StepSidebar: View {
                 .padding(.top, 80)
                 .frame(maxHeight: .infinity, alignment: .top)
             }
+        }
+        // The list itself can't show a bubble, so the tour points from a spot beside its first steps.
+        .overlay(alignment: .topTrailing) {
+            Color.clear.frame(width: 2, height: 90).padding(.trailing, 6)
+                .tourStop(.steps, editor, edge: .trailing)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
         .safeAreaInset(edge: .bottom) {
             HStack {
@@ -392,6 +414,7 @@ struct StepEditorView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Instructions").font(.headline).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+                    .tourStop(.instructions, editor, edge: .bottom)
                 Spacer()
                 Picker("View", selection: $editor.showPreview) {
                     Text("Edit").tag(false)

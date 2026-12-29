@@ -58,6 +58,15 @@ struct StepGuideApp: App {
         }
         .commands { AppCommands() }
 
+        // Opens at launch instead of the system's file window, unless a guide is being opened.
+        Window("Welcome to StepGuide", id: WelcomeView.windowID) { WelcomeView() }
+            .windowResizability(.contentSize)
+            .windowStyle(.hiddenTitleBar)
+            .defaultPosition(.center)
+            .defaultLaunchBehavior(WelcomeView.showsAtLaunch ? .presented : .suppressed)
+            .restorationBehavior(.disabled)
+            .commandsRemoved()
+
         Settings { SettingsView() }
 
         Window("StepGuide Help", id: "help") { HelpView() }
@@ -86,6 +95,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        // Development: StepGuide --tour-check goes through the welcome window and the tour.
+        if args.contains("--tour-check") {
+            Task { @MainActor in
+                await AccessibilityCheck.tour()
+                exit(0)
+            }
+            return
+        }
         // Development: StepGuide --accessibility-order <image> lists the VoiceOver order.
         if let i = args.firstIndex(of: "--accessibility-order"), args.count > i + 1 {
             let image = URL(fileURLWithPath: args[i + 1])
@@ -103,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct AppCommands: Commands {
     @FocusedValue(\.editor) private var editor
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.newDocument) private var newDocument
     @AppStorage("hotKeyCharacter") private var hotKeyCharacter = "4"   // Redraws the menu when the shortcut changes.
     private var hotKey: HotKey { _ = hotKeyCharacter; return HotKey.current }
 
@@ -201,6 +219,9 @@ struct AppCommands: Commands {
 
         CommandGroup(replacing: .help) {
             Button("StepGuide Help") { openWindow(id: "help") }
+            Divider()
+            Button("Welcome to StepGuide") { openWindow(id: WelcomeView.windowID) }
+            Button("Take the Tour") { Tour.start(newDocument) }
         }
 
         CommandGroup(after: .sidebar) {
@@ -222,6 +243,7 @@ struct SettingsView: View {
     @AppStorage("activateAfterCapture") private var activateAfter = true
     @AppStorage("editorFontSize") private var fontSize = 14.0
     @AppStorage("autoAltText") private var autoAltText = true
+    @AppStorage(WelcomeView.showKey) private var showWelcome = true
 
     var body: some View {
         Form {
@@ -254,6 +276,9 @@ struct SettingsView: View {
                     Text("Large").tag(17.0)
                     Text("Extra Large").tag(21.0)
                 }
+            }
+            Section("Welcome") {
+                Toggle("Show the welcome window when StepGuide opens", isOn: $showWelcome)
             }
             Section("Style Defaults") {
                 ForEach(AnnotationKind.allCases) { kind in

@@ -16,6 +16,10 @@ Use VoiceOver's heading navigation (VO-⌘-H) to jump between the parts of a ste
 
 To add an annotation without pointing, use [Adding Annotations at Text](help:add-at-text).
 
+## The tour
+
+In [the tour](help:getting-started), VoiceOver moves to each bubble as it opens. The text says where each part of the window is, so you don't need to see what the bubble points to. Press Return for the next one, or Esc to end the tour.
+
 ## On the canvas
 
 Click the picture (or Tab to it) so the canvas has focus, then:

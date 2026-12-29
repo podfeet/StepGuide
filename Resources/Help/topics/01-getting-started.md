@@ -12,6 +12,12 @@ The window has three parts:
 - **The step** in the middle: its title, its instructions, and its screenshot.
 - **The inspector** on the right shows settings for whatever is selected: the step, an image, or an annotation. Show or hide it with **View ▸ Toggle Inspector** (⌥⌘I).
 
+## Take the tour
+
+StepGuide opens with a welcome window. Click **Take the Tour** and a practice guide opens, with bubbles that point out the main parts of the window one at a time. **Next** and **Back** move through them, and Esc ends the tour. You can try things in the practice guide while a bubble is showing.
+
+If you'd rather not see the welcome window, turn off **Show this window when StepGuide opens**. To see it again, choose **Help ▸ Welcome to StepGuide**. **Help ▸ Take the Tour** starts the tour at any time.
+
 ## Make your first guide
 
 1. Choose **File ▸ New** (⌘N).

@@ -84,6 +84,9 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
   same page as its text, and the largest width images are shown at. PDF headers and footers can show the guide title, page
   number (1, Page 1, 1 of 5, Page 1 of 5), your own text and an icon, each left, center or right.
 
+- A welcome window at launch (until it's turned off) with a tour: bubbles that point out the
+  parts of the window in a practice guide. `StepGuide --tour-check` goes through both.
+
 ## VoiceOver and keyboard
 
 - Each annotation is its own VoiceOver element, described in words using text found in the

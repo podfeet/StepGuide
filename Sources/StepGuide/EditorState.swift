@@ -52,9 +52,12 @@ final class EditorState {
     var selectedImageID: UUID?
     var tool: Tool = .select
     var showInspector = true
+    var sidebar = NavigationSplitViewVisibility.automatic
     var showPreview = false
     var captureDelay = 0
     var showPlaceAtText = false
+    /// The stop of the tour being shown, if any.
+    var tour: Tour?
     var focusAnnotationText = false
     /// The text annotation being typed into on the canvas, if any.
     var editingTextID: UUID?

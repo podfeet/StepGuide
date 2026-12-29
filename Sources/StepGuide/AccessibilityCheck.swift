@@ -118,6 +118,56 @@ enum AccessibilityCheck {
         window.close()
     }
 
+    /// Goes through the welcome window and the tour by pressing their buttons, as VoiceOver would.
+    static func tour() async {
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        func visible(_ part: String) -> NSWindow? {
+            NSApp.windows.first { $0.isVisible && ($0.className.contains(part) || $0.title.contains(part) || $0.identifier?.rawValue.contains(part) == true) }
+        }
+        await pause(1.5)
+        guard let welcome = visible(WelcomeView.windowID) else { print("FAILED: no welcome window"); return }
+        check("no file window", visible("OpenPanel") == nil)
+        dump(welcome, "Welcome")
+        check("pressed Take the Tour", press("Take the Tour", in: welcome))
+        await pause(2.5)
+        check("the welcome window closed", visible(WelcomeView.windowID) == nil)
+        guard let editor = CaptureRouter.shared.activeEditor, let window = editor.window else { print("FAILED: no guide window"); return }
+        check("the practice guide has its picture", editor.currentStep?.canvas.images.isEmpty == false)
+        for stop in Tour.allCases {
+            check("at \(stop.title)", editor.tour == stop)
+            guard let bubble = visible("Popover") else { check("bubble for \(stop.title)", false); return }
+            let anchor = window.convertPoint(fromScreen: NSPoint(x: bubble.frame.midX, y: bubble.frame.midY))
+            print("bubble center \(Int(anchor.x)), \(Int(window.frame.height - anchor.y)) of \(Int(window.frame.width)) x \(Int(window.frame.height))")
+            dump(bubble, stop.title)
+            if stop == .steps {   // Going somewhere without tools or the inspector must not strand the tour.
+                editor.select(step: EditorState.overviewID)
+                editor.showInspector = false
+                await pause(0.5)
+            }
+            check("pressed the button", press(stop.next == nil ? "Done" : "Next", in: bubble))
+            await pause(1.2)
+        }
+        check("the tour ended", editor.tour == nil && visible("Popover") == nil)
+        print(ok ? "OK" : "FAILED")
+    }
+
+    /// Presses the button with this label. Returns false if there isn't one.
+    private static func press(_ label: String, in element: Any, depth: Int = 0) -> Bool {
+        guard depth < 40, let o = element as? NSObject else { return false }
+        func get(_ name: String) -> Any? {
+            let s = NSSelectorFromString(name)
+            return o.responds(to: s) ? o.perform(s)?.takeUnretainedValue() : nil
+        }
+        let press = NSSelectorFromString("accessibilityPerformPress")
+        if get("accessibilityRole") as? String == "AXButton", o.responds(to: press),
+           [get("accessibilityLabel"), get("accessibilityTitle")].contains(where: { $0 as? String == label }) {
+            _ = o.perform(press)
+            return true
+        }
+        return (get("accessibilityChildren") as? [Any] ?? []).contains { Self.press(label, in: $0, depth: depth + 1) }
+    }
+
     private static func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
 
     /// Presses Tab, then Shift-Tab, starting on the canvas, and prints where each press goes.

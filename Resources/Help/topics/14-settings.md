@@ -28,6 +28,10 @@ The title, page number, text and icon at the top and bottom of PDF pages. See [E
 
 **Text size** for writing instructions.
 
+## Welcome
+
+**Show the welcome window when StepGuide opens.** With this off, StepGuide starts with the window for opening a file.
+
 ## Style Defaults
 
 **Reset** puts a kind of annotation back to StepGuide's original style.
