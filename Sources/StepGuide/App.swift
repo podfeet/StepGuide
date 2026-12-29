@@ -18,6 +18,14 @@ struct StepGuideApp: App {
             MainActor.assumeIsolated { RenderTest.shadowTest(output: URL(fileURLWithPath: args[i + 1])) }
             exit(0)
         }
+        if args.contains("--layer-test") {
+            MainActor.assumeIsolated { RenderTest.layerTest() }
+            exit(0)
+        }
+        if args.contains("--spotlight-test") {
+            MainActor.assumeIsolated { RenderTest.spotlightTest() }
+            exit(0)
+        }
         if let i = args.firstIndex(of: "--header-footer-test"), args.count > i + 2 {
             MainActor.assumeIsolated {
                 RenderTest.headerFooterTest(icon: URL(fileURLWithPath: args[i + 1]), output: URL(fileURLWithPath: args[i + 2]))
@@ -157,6 +165,12 @@ struct AppCommands: Commands {
             Divider()
             Button("Add Annotation at Text…") { editor?.showPlaceAtText = true }
                 .keyboardShortcut("f", modifiers: [.command, .option])
+            Menu("Arrange Annotation") {
+                ForEach(LayerMove.allCases, id: \.self) { move in
+                    Button(move.displayName) { editor?.moveSelectedAnnotation(move) }
+                }
+            }
+            .disabled(editor?.canArrangeSelection != true)
             Button("Add List Items for Counters") { editor?.addListItemsForCounters() }
             Button("Draft Alt Text") { editor?.draftAltText() }
             Divider()

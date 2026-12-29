@@ -53,7 +53,7 @@ struct RGBA: Codable, Hashable {
 // MARK: - Annotations
 
 enum AnnotationKind: String, Codable, CaseIterable, Identifiable {
-    case arrow, rectangle, ellipse, highlight, text, counter, blur
+    case arrow, rectangle, ellipse, highlight, text, counter, blur, spotlight
     var id: String { rawValue }
 
     var displayName: String {
@@ -65,6 +65,7 @@ enum AnnotationKind: String, Codable, CaseIterable, Identifiable {
         case .text: "Text"
         case .counter: "Counter"
         case .blur: "Blur"
+        case .spotlight: "Spotlight"
         }
     }
 
@@ -77,11 +78,15 @@ enum AnnotationKind: String, Codable, CaseIterable, Identifiable {
         case .text: "textformat"
         case .counter: "1.circle.fill"
         case .blur: "eye.slash"
+        case .spotlight: "flashlight.on.fill"
         }
     }
 
     /// Kinds defined by a box (two corners) rather than a point or a line.
-    var isBoxed: Bool { [.rectangle, .ellipse, .highlight, .blur].contains(self) }
+    var isBoxed: Bool { [.rectangle, .ellipse, .highlight, .blur, .spotlight].contains(self) }
+
+    /// Kinds that change the picture itself, so they're always under the other annotations.
+    var isPictureEffect: Bool { self == .blur || self == .spotlight }
 }
 
 enum ArrowHeads: String, Codable, CaseIterable {
@@ -132,6 +137,9 @@ struct AnnotationStyle: Codable, Hashable {
     // Optional in the file so guides saved before these existed still open.
     var shadowSizeValue: Double?
     var shadowDirectionValue: ShadowDirection?
+    var dimmingValue: Int?
+    /// How dark a spotlight makes the rest of the picture, from 1 (slightly) to 9 (nearly black).
+    var dimming: Int { get { dimmingValue ?? 5 } set { dimmingValue = min(9, max(1, newValue)) } }
     /// How far the shadow falls and how soft it is.
     var shadowSize: Double { get { shadowSizeValue ?? 4 } set { shadowSizeValue = newValue } }
     var shadowDirection: ShadowDirection { get { shadowDirectionValue ?? .lowerRight } set { shadowDirectionValue = newValue } }
@@ -153,6 +161,8 @@ struct AnnotationStyle: Codable, Hashable {
             s.lineWidth = 2; s.size = 15; s.fontSize = 16; s.shadow = true
         case .blur:
             s.size = 10; s.lineWidth = 0
+        case .spotlight:
+            s.lineWidth = 0
         }
         return s
     }
@@ -165,6 +175,9 @@ struct Annotation: Identifiable, Codable, Hashable {
     var end: CGPoint
     var style: AnnotationStyle
     var text: String = ""
+    /// Place in the front-to-back order, set for the whole step the first time something in it is
+    /// rearranged. Without one (new annotations, older guides) it's in front, newest on top.
+    var layer: Int?
 
     var rect: CGRect {
         CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
@@ -202,7 +215,8 @@ struct StepCanvas: Codable, Hashable {
     var contentBounds: CGRect {
         var r = CGRect.null
         for i in images { r = r.union(i.frame) }
-        for a in annotations { r = r.union(CanvasGeometry.bounds(of: a)) }
+        // A spotlight only affects the picture, so one that hangs over the edge needs no more room.
+        for a in annotations where a.kind != .spotlight || images.isEmpty { r = r.union(CanvasGeometry.bounds(of: a)) }
         return r
     }
 
@@ -257,6 +271,63 @@ struct StepCanvas: Codable, Hashable {
 
     func counterIndex(of id: UUID) -> Int? {
         annotations.filter { $0.kind == .counter }.firstIndex { $0.id == id }
+    }
+
+    /// How dark the step's spotlights make the rest of its pictures, or nil without a spotlight.
+    /// They light up parts of one dimmed picture, so they share one setting.
+    var dimming: Int? {
+        get { annotations.first { $0.kind == .spotlight }?.style.dimming }
+        set {
+            guard let newValue else { return }
+            for i in annotations.indices where annotations[i].kind == .spotlight { annotations[i].style.dimming = newValue }
+        }
+    }
+
+    /// Annotations from back to front, for clicking. Spotlights and blur are always at the back,
+    /// with blur in front so it can be clicked inside a spotlight. This is separate from the order of `annotations`, which numbers the counters.
+    var layered: [Annotation] {
+        annotations.filter { $0.kind == .spotlight } + annotations.filter { $0.kind == .blur } + arrangeable
+    }
+
+    /// The annotations that can be moved in front of or behind each other, back to front.
+    var arrangeable: [Annotation] {
+        annotations.filter { !$0.kind.isPictureEffect }.enumerated()
+            .sorted { ($0.element.layer ?? .max, $0.offset) < ($1.element.layer ?? .max, $1.offset) }
+            .map(\.element)
+    }
+
+    /// Moves an annotation in the front-to-back order. Returns false if it's already as far that
+    /// way as it goes, or can't be rearranged.
+    mutating func moveLayer(of id: UUID, _ move: LayerMove) -> Bool {
+        var order = arrangeable.map(\.id)
+        guard let i = order.firstIndex(of: id) else { return false }
+        let target = switch move {
+        case .front: order.count - 1
+        case .forward: i + 1
+        case .backward: i - 1
+        case .back: 0
+        }
+        guard target != i, order.indices.contains(target) else { return false }
+        order.insert(order.remove(at: i), at: target)
+        setLayers(order)
+        return true
+    }
+
+    /// Records a front-to-back order, given back to front.
+    mutating func setLayers(_ order: [UUID]) {
+        for i in annotations.indices { annotations[i].layer = order.firstIndex(of: annotations[i].id) }
+    }
+}
+
+enum LayerMove: CaseIterable {
+    case front, forward, backward, back
+    var displayName: String {
+        switch self {
+        case .front: "Bring to Front"
+        case .forward: "Bring Forward"
+        case .backward: "Send Backward"
+        case .back: "Send to Back"
+        }
     }
 }
 

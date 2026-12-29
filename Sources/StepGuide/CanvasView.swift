@@ -65,7 +65,7 @@ struct CanvasView: View {
         let texts = OCRStore.shared.canvasTexts(step.canvas, images: editor.doc.images)
 
         ZStack(alignment: .topLeading) {
-            // The background, images and blur are drawn once into a cached picture at screen
+            // The background, images, blur and spotlights are drawn once into a cached picture at screen
             // resolution; only the annotations are redrawn while one is being dragged.
             let base = baseLayer.image(step: step, canvas: c, images: editor.doc.images, pixelScale: z * displayScale)
             Canvas { ctx, _ in
@@ -153,11 +153,8 @@ struct CanvasView: View {
         }
         .onKeyPress { press in
             guard press.modifiers.isEmpty || press.modifiers == .shift,
-                  let ch = press.characters.lowercased().first,
-                  let tool = Tool.allCases.first(where: { $0.key == ch }) else { return .ignored }
-            editor.tool = tool
-            editor.announce("\(tool.label) tool")
-            return .handled
+                  let ch = press.characters.lowercased().first else { return .ignored }
+            return editor.pressedKey(ch) ? .handled : .ignored
         }
         // Outside the canvas's key handlers, so typing goes to the text field, not the tool keys.
         .overlay(alignment: .topLeading) { textEditor(c, zoom: z) }
@@ -285,6 +282,7 @@ struct CanvasView: View {
                 .accessibilityAction(named: "Move down 10 points") { select(a); editor.nudge(dx: 0, dy: 10) }
                 .accessibilityAction(named: "Make larger") { select(a); editor.nudge(dx: 8, dy: 8, resize: true) }
                 .accessibilityAction(named: "Make smaller") { select(a); editor.nudge(dx: -8, dy: -8, resize: true) }
+                .modifier(LayerActions(canArrange: !a.kind.isPictureEffect && c.arrangeable.count > 1, editor: editor, select: { select(a) }))
                 .modifier(TextActions(isText: a.kind == .text, edit: { editor.beginEditingText(a.id) }))
                 .modifier(CounterActions(isCounter: a.kind == .counter, editor: editor, select: { select(a) }))
                 .accessibilitySortPriority(Double(c.annotations.count - i))
@@ -458,6 +456,14 @@ struct CanvasView: View {
         return CGPoint(x: s.x + (dx < 0 ? -m : m), y: s.y + (dy < 0 ? -m : m))
     }
 
+    /// A spotlight drawn past the edge stops at the edge, where its handles can be reached.
+    private func keepOnCanvas(_ a: inout Annotation, _ c: StepCanvas) {
+        guard a.kind == .spotlight else { return }
+        let r = a.rect.intersection(CGRect(origin: .zero, size: c.size))
+        guard !r.isNull, r.width > 4, r.height > 4 else { return }
+        a.start = r.origin; a.end = CGPoint(x: r.maxX, y: r.maxY)
+    }
+
     private func finish(start: CGPoint, current: CGPoint) {
         defer { draft = nil; drag = nil }
         guard var c = draft, let mode = drag else { return }
@@ -470,6 +476,7 @@ struct CanvasView: View {
                 if a.kind == .arrow { a.end = start; a.start = CGPoint(x: start.x - 80, y: start.y + 60) }
                 else { a.start = CGPoint(x: start.x - 60, y: start.y - 25); a.end = CGPoint(x: start.x + 60, y: start.y + 25) }
             }
+            keepOnCanvas(&a, c)
             c.annotations.remove(at: i)
             editor.updateStep { $0.canvas = c }
             editor.addAnnotation(a)
@@ -485,6 +492,8 @@ struct CanvasView: View {
                 editor.beginEditingText(id)
                 return
             }
+        case let .resize(id, _):
+            if let i = c.annotations.firstIndex(where: { $0.id == id }) { keepOnCanvas(&c.annotations[i], c) }
         default:
             break
         }
@@ -499,6 +508,23 @@ private struct TextActions: ViewModifier {
     let edit: () -> Void
     func body(content: Content) -> some View {
         if isText { content.accessibilityAction(named: "Edit text", edit) } else { content }
+    }
+}
+
+private struct LayerActions: ViewModifier {
+    let canArrange: Bool
+    let editor: EditorState
+    let select: () -> Void
+    func body(content: Content) -> some View {
+        if canArrange {
+            content
+                .accessibilityAction(named: "Bring to front") { select(); editor.moveSelectedAnnotation(.front) }
+                .accessibilityAction(named: "Bring forward") { select(); editor.moveSelectedAnnotation(.forward) }
+                .accessibilityAction(named: "Send backward") { select(); editor.moveSelectedAnnotation(.backward) }
+                .accessibilityAction(named: "Send to back") { select(); editor.moveSelectedAnnotation(.back) }
+        } else {
+            content
+        }
     }
 }
 
@@ -517,14 +543,14 @@ private struct CounterActions: ViewModifier {
     }
 }
 
-/// The last rendered base layer (background, images, blur) of a canvas, reused until one of
+/// The last rendered base layer (background, images, blur, spotlights) of a canvas, reused until one of
 /// those changes. A class, so filling it while SwiftUI draws doesn't count as a state change.
 final class BaseLayerCache {
     private struct Key: Hashable {
         var size: CGSize
         var background: RGBA
         var images: [PlacedImage]
-        var blurs: [Annotation]
+        var effects: [Annotation]
         var pixelScale: CGFloat
     }
     private var key: Key?
@@ -532,7 +558,7 @@ final class BaseLayerCache {
 
     func image(step: Step, canvas: StepCanvas, images: [String: Data], pixelScale: CGFloat) -> CGImage? {
         let k = Key(size: canvas.size, background: canvas.background, images: canvas.images,
-                    blurs: canvas.annotations.filter { $0.kind == .blur }, pixelScale: pixelScale)
+                    effects: canvas.annotations.filter(\.kind.isPictureEffect), pixelScale: pixelScale)
         if k == key, let cached { return cached }
         let w = Int(ceil(canvas.size.width * pixelScale)), h = Int(ceil(canvas.size.height * pixelScale))
         guard w > 0, h > 0, w * h < 40_000_000,

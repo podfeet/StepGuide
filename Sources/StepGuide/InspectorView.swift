@@ -6,7 +6,7 @@ struct InspectorView: View {
     var body: some View {
         Form {
             if editor.currentStep != nil, editor.selectedAnnotation == nil, let kind = editor.tool.kind {
-                NewAnnotationStyleSection(kind: kind)
+                NewAnnotationStyleSection(kind: kind, editor: editor)
             }
             if editor.currentStep != nil, editor.tool == .crop {
                 Section {
@@ -176,38 +176,56 @@ struct AnnotationInspector: View {
                 }
             case .blur:
                 LabeledSlider(title: "Block size", value: binding(\.style.size), range: 4...40)
+            case .spotlight:
+                DimmingSlider(editor: editor)
             }
         }
 
-        Section("Presets") {
-            Menu("Apply Preset") {
-                let list = presets.presets(for: kind)
-                if list.isEmpty { Text("No saved presets") }
-                ForEach(list) { p in
-                    Button(p.name) { editor.updateAnnotation(a.id) { $0.style = p.style } }
+        if editor.canArrangeSelection {
+            Section("Arrange") {
+                HStack {
+                    Button("Bring to Front") { editor.moveSelectedAnnotation(.front) }
+                    Button("Send to Back") { editor.moveSelectedAnnotation(.back) }
                 }
-                if !list.isEmpty {
-                    Divider()
-                    Menu("Apply to All \(kind.displayName)s in Guide") {
-                        ForEach(list) { p in
-                            Button(p.name) { editor.applyStyleToAll(p.style, kind: kind, wholeDocument: true) }
-                        }
-                    }
-                    Menu("Delete Preset") {
-                        ForEach(list) { p in Button(p.name) { presets.remove(p) } }
-                    }
+                HStack {
+                    Button("Bring Forward") { editor.moveSelectedAnnotation(.forward) }
+                    Button("Send Backward") { editor.moveSelectedAnnotation(.backward) }
                 }
             }
-            Button("Save Style as Preset…") { presetName = ""; askingPresetName = true }
-            Button("Use This Style for New \(kind.displayName)s") { presets.setDefault(a.style, for: kind); editor.announce("Default saved") }
-            Button("Apply This Style to All in Step") { editor.applyStyleToAll(a.style, kind: kind, wholeDocument: false) }
         }
-        .alert("Save Preset", isPresented: $askingPresetName) {
-            TextField("Name", text: $presetName)
-            Button("Save") { if !presetName.isEmpty { presets.add(presetName, kind: kind, style: a.style) } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Name this \(kind.displayName.lowercased()) style.")
+
+        // A spotlight has only its dimming, so presets would add nothing.
+        if kind != .spotlight {
+            Section("Presets") {
+                Menu("Apply Preset") {
+                    let list = presets.presets(for: kind)
+                    if list.isEmpty { Text("No saved presets") }
+                    ForEach(list) { p in
+                        Button(p.name) { editor.updateAnnotation(a.id) { $0.style = p.style } }
+                    }
+                    if !list.isEmpty {
+                        Divider()
+                        Menu("Apply to All \(kind.displayName)s in Guide") {
+                            ForEach(list) { p in
+                                Button(p.name) { editor.applyStyleToAll(p.style, kind: kind, wholeDocument: true) }
+                            }
+                        }
+                        Menu("Delete Preset") {
+                            ForEach(list) { p in Button(p.name) { presets.remove(p) } }
+                        }
+                    }
+                }
+                Button("Save Style as Preset…") { presetName = ""; askingPresetName = true }
+                Button("Use This Style for New \(kind.displayName)s") { presets.setDefault(a.style, for: kind); editor.announce("Default saved") }
+                Button("Apply This Style to All in Step") { editor.applyStyleToAll(a.style, kind: kind, wholeDocument: false) }
+            }
+            .alert("Save Preset", isPresented: $askingPresetName) {
+                TextField("Name", text: $presetName)
+                Button("Save") { if !presetName.isEmpty { presets.add(presetName, kind: kind, style: a.style) } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Name this \(kind.displayName.lowercased()) style.")
+            }
         }
 
         Section {

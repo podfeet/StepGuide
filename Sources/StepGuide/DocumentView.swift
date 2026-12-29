@@ -55,7 +55,7 @@ struct DocumentView: View {
         }
     }
 
-    /// Tool keys (V A R O H T N B C) work anywhere in the window, not only once the canvas has
+    /// Tool keys (V A R O H T N B S C, and 1 to 9 for a spotlight) work anywhere in the window, not only once the canvas has
     /// focus, so a tool can be chosen without clicking the image (which would draw with the old
     /// tool). Typing in a text field is left alone.
     private func installToolKeyMonitor() {
@@ -66,12 +66,9 @@ struct DocumentView: View {
                   event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
                   !(w.firstResponder is NSText),
                   !(editor.currentStep?.canvas.images.isEmpty ?? true),
-                  let ch = event.charactersIgnoringModifiers?.lowercased().first,
-                  let tool = Tool.allCases.first(where: { $0.key == ch })
+                  let ch = event.charactersIgnoringModifiers?.lowercased().first
             else { return event }
-            editor.tool = tool
-            editor.announce("\(tool.label) tool")
-            return nil
+            return editor.pressedKey(ch) ? nil : event
         }
     }
 

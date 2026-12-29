@@ -67,6 +67,149 @@ enum RenderTest {
         print("OK")
     }
 
+    /// Checks moving annotations in front of and behind each other.
+    static func layerTest() {
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        func counter(_ color: RGBA) -> Annotation {
+            var s = AnnotationStyle.builtInDefault(for: .counter)
+            s.fill = color; s.shadow = false; s.size = 40
+            return Annotation(kind: .counter, start: CGPoint(x: 60, y: 60), end: .zero, style: s)
+        }
+        let one = counter(.red), two = counter(.blue), three = counter(.black)
+        let blur = Annotation(kind: .blur, start: .zero, end: CGPoint(x: 120, y: 120), style: .builtInDefault(for: .blur))
+        var guide = GuideDocument()
+        var step = Step()
+        step.canvas.size = CGSize(width: 120, height: 120)
+        step.canvas.annotations = [one, two, three, blur]
+        guide.guide.steps = [step]
+        let editor = EditorState()
+        editor.attach(Binding(get: { guide }, set: { guide = $0 }), fileURL: nil)
+        editor.select(step: step.id)
+
+        var canvas: StepCanvas { guide.guide.steps[0].canvas }
+        var order: [UUID] { canvas.arrangeable.map(\.id) }
+        func labels() -> [String?] { [one, two, three].map { guide.guide.steps[0].counterLabel(for: $0.id) } }
+        let numbers = labels()
+        /// The color drawn where the counters overlap, away from their numbers.
+        func topColor() -> String {
+            guard let png = CanvasRenderer(step: guide.guide.steps[0], images: [:]).pngData(),
+                  let rep = NSBitmapImageRep(data: png) else { return "none" }
+            let c = rep.colorAt(x: rep.pixelsWide * 60 / 120, y: rep.pixelsHigh * 32 / 120)
+            return c.map { RGBA(Color(nsColor: $0)).name } ?? "none"
+        }
+
+        check("nothing rearranged: newest in front", order == [one.id, two.id, three.id] && topColor() == "black")
+        check("blur is at the back", canvas.layered.first?.id == blur.id)
+        check("clicking picks the front one, not the blur", CanvasGeometry.hitTest(CGPoint(x: 60, y: 60), in: canvas) == three.id)
+        editor.selectedAnnotationID = one.id
+        editor.moveSelectedAnnotation(.forward)
+        check("bring forward", order == [two.id, one.id, three.id] && topColor() == "black")
+        editor.moveSelectedAnnotation(.front)
+        check("bring to front", order == [two.id, three.id, one.id] && topColor() == "red")
+        check("clicking picks the one brought to front", CanvasGeometry.hitTest(CGPoint(x: 60, y: 60), in: canvas) == one.id)
+        let before = canvas
+        editor.moveSelectedAnnotation(.front)
+        check("already at the front: no change", canvas == before)
+        editor.moveSelectedAnnotation(.backward)
+        check("send backward", order == [two.id, one.id, three.id])
+        editor.moveSelectedAnnotation(.back)
+        check("send to back", order == [one.id, two.id, three.id])
+        check("counters keep their numbers", labels() == numbers)
+        let layers = order
+        editor.moveCounter(1)
+        check("renumbering a counter keeps the layers", order == layers && labels() == [numbers[1], numbers[0], numbers[2]])
+        let four = counter(.red)
+        editor.addAnnotation(four)
+        check("a new annotation is in front", order.last == four.id)
+        editor.selectedAnnotationID = blur.id
+        check("blur can't be rearranged", !editor.canArrangeSelection)
+
+        let saved = (try? JSONEncoder().encode(guide.guide)).flatMap { try? JSONDecoder().decode(Guide.self, from: $0) }
+        check("the order survives saving", saved?.steps[0].canvas.arrangeable.map(\.id) == order)
+        let old = (try? JSONEncoder().encode(one)) ?? Data()
+        check("guides from before layers have no layer saved", !String(decoding: old, as: UTF8.self).contains("layer")
+              && (try? JSONDecoder().decode(Annotation.self, from: old)) == one)
+        print(ok ? "OK" : "FAILED")
+        if !ok { exit(1) }
+    }
+
+    /// Checks the dimming around spotlights and the keys that set it.
+    static func spotlightTest() {
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        let savedStyle = PresetStore.shared.defaults[.spotlight]
+        PresetStore.shared.resetDefault(for: .spotlight)
+        defer {
+            if let savedStyle { PresetStore.shared.setDefault(savedStyle, for: .spotlight) } else { PresetStore.shared.resetDefault(for: .spotlight) }
+            print(ok ? "OK" : "FAILED")
+            if !ok { exit(1) }
+        }
+        // A white picture whose left 20 points are see-through, on a green canvas with a margin.
+        let g = CGContext(data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        g.setFillColor(CGColor(gray: 1, alpha: 1)); g.fill(CGRect(x: 20, y: 0, width: 180, height: 100))
+        var guide = GuideDocument()
+        guide.images["spotlight-test"] = ImageStore.pngData(g.makeImage()!, dpi: 72)
+        var step = Step()
+        step.canvas.background = RGBA(r: 0, g: 1, b: 0, a: 1)
+        step.canvas.margin = 10
+        step.canvas.images = [PlacedImage(imageID: "spotlight-test", frame: CGRect(x: 10, y: 10, width: 200, height: 100))]
+        step.canvas.size = CGSize(width: 220, height: 120)
+        guide.guide.steps = [step]
+        let editor = EditorState()
+        editor.attach(Binding(get: { guide }, set: { guide = $0 }), fileURL: nil)
+        editor.select(step: step.id)
+        var canvas: StepCanvas { guide.guide.steps[0].canvas }
+        func spotlight(_ r: CGRect) -> Annotation {
+            Annotation(kind: .spotlight, start: r.origin, end: CGPoint(x: r.maxX, y: r.maxY), style: PresetStore.shared.style(for: .spotlight))
+        }
+        /// Red and green at a point, 0 to 1, in an exported picture.
+        func pixel(_ x: Int, _ y: Int) -> (r: Double, g: Double) {
+            guard let cg = CanvasRenderer(step: guide.guide.steps[0], images: guide.images).makeImage(scale: 1),
+                  let c = NSBitmapImageRep(cgImage: cg).colorAt(x: x, y: y) else { return (-1, -1) }
+            return (Double(c.redComponent), Double(c.greenComponent))
+        }
+        func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.03 }
+
+        check("S chooses the tool", editor.pressedKey("s") && editor.tool == .spotlight)
+        check("no two tools share a key", Set(Tool.allCases.map(\.key)).count == Tool.allCases.count)
+        check("a number before drawing sets the next one", editor.pressedKey("3") && editor.dimming == 3)
+        editor.addAnnotation(spotlight(CGRect(x: 50, y: 30, width: 40, height: 40)))
+        check("outside is dimmed by 3 tenths", near(pixel(150, 60).r, 0.7))
+        check("inside is untouched", near(pixel(70, 50).r, 1))
+        check("the top left of the picture is the top left of the drawing", near(pixel(70, 100).r, 0.7))
+        check("the margin isn't dimmed", near(pixel(215, 60).g, 1))
+        check("see-through parts of the picture aren't dimmed", near(pixel(15, 60).g, 1))
+        for n in 1...9 {
+            _ = editor.pressedKey(Character("\(n)"))
+            check("key \(n)", near(pixel(150, 60).r, 1 - Double(n) / 10))
+        }
+        check("0 does nothing", !editor.pressedKey("0") && editor.dimming == 9)
+        _ = editor.pressedKey("6")
+        PresetStore.shared.setDefault(.builtInDefault(for: .spotlight), for: .spotlight)
+        editor.addAnnotation(spotlight(CGRect(x: 120, y: 30, width: 40, height: 40)))
+        check("a second spotlight is lit too, at the same dimming",
+              near(pixel(70, 50).r, 1) && near(pixel(140, 50).r, 1) && near(pixel(105, 50).r, 0.4))
+        _ = editor.pressedKey("2")
+        check("a number changes both", canvas.annotations.allSatisfy { $0.style.dimming == 2 })
+        check("spotlights can't be rearranged", !editor.canArrangeSelection)
+        editor.updateStep { $0.canvas.annotations[0].end.x = 400; $0.canvas.fitContent() }
+        check("one past the edge doesn't grow the canvas", canvas.size == CGSize(width: 220, height: 120))
+        editor.updateStep { $0.canvas.annotations[0].end.x = 90 }
+        let inside = CGPoint(x: 70, y: 50)
+        check("drawing tools can start inside one", CanvasGeometry.hitTest(inside, in: canvas, outlineOnly: true) == nil
+              && CanvasGeometry.hitTest(inside, in: canvas) == canvas.annotations[0].id)
+        let arrow = Annotation(kind: .rectangle, start: CGPoint(x: 170, y: 20), end: CGPoint(x: 200, y: 40), style: .builtInDefault(for: .rectangle))
+        editor.addAnnotation(arrow)
+        check("numbers do nothing with another annotation selected", !editor.pressedKey("8") && canvas.dimming == 2)
+        check("VoiceOver description", AnnotationDescriber.describe(canvas.annotations[0], step: guide.guide.steps[0], texts: []).hasSuffix("dimming 2 of 9"))
+        let saved = UserDefaults.standard.data(forKey: "styleDefaults") ?? Data()
+        check("version 0.5 can still read the saved styles", !String(decoding: saved, as: UTF8.self).contains("spotlight"))
+        let back = (try? JSONEncoder().encode(guide.guide)).flatMap { try? JSONDecoder().decode(Guide.self, from: $0) }
+        check("survives saving", back == guide.guide)
+    }
+
     /// Writes PDFs with different headers and footers, and checks the page numbers and totals.
     static func headerFooterTest(icon: URL, output: URL) {
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)

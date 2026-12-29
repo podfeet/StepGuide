@@ -110,13 +110,13 @@ enum CanvasGeometry {
     /// With `outlineOnly`, rectangles and ellipses are hit only near their outline, so a drawing
     /// tool can still start a new shape inside one; filled shapes are hit anywhere inside.
     static func hitTest(_ p: CGPoint, in canvas: StepCanvas, tolerance: CGFloat = 6, outlineOnly: Bool = false) -> UUID? {
-        for a in canvas.annotations.reversed() {
+        for a in canvas.layered.reversed() {
             switch a.kind {
             case .arrow:
                 if distance(p, segmentFrom: a.start, to: a.end) <= max(tolerance + 2, a.style.lineWidth) { return a.id }
             case .counter:
                 if hypot(p.x - a.start.x, p.y - a.start.y) <= a.style.size + tolerance { return a.id }
-            case .rectangle where outlineOnly:
+            case .rectangle where outlineOnly, .spotlight where outlineOnly:
                 let edge = tolerance + a.style.lineWidth / 2 + 2
                 let r = a.rect
                 if r.insetBy(dx: -edge, dy: -edge).contains(p), !r.insetBy(dx: edge, dy: edge).contains(p) { return a.id }
@@ -233,7 +233,7 @@ struct CanvasRenderer {
         drawAnnotations(in: ctx)
     }
 
-    /// Background, images and blur: everything that doesn't change while an annotation is dragged.
+    /// Background, images, blur and spotlights: everything that doesn't change while an annotation is dragged.
     func drawBase(in ctx: CGContext) {
         ctx.saveGState()
         ctx.setFillColor(canvas.background.cgColor)
@@ -255,14 +255,14 @@ struct CanvasRenderer {
 
         // Blur sits right on top of the pictures, under every other annotation.
         for a in canvas.annotations where a.kind == .blur { drawBlur(a, ctx: ctx) }
+        drawSpotlights(ctx: ctx)
         ctx.restoreGState()
     }
 
-    /// Every annotation except blur.
+    /// Every annotation except blur and spotlights.
     func drawAnnotations(in ctx: CGContext) {
         ctx.saveGState()
-        var counter = 0
-        for a in canvas.annotations where a.kind != .blur {
+        for a in canvas.arrangeable {
             ctx.saveGState()
             if a.style.shadow { Self.setShadow(ctx, size: a.style.shadowSize, direction: a.style.shadowDirection, alpha: 0.5) }
             switch a.kind {
@@ -275,9 +275,8 @@ struct CanvasRenderer {
                 ctx.fill(a.rect)
             case .text: drawText(a, ctx: ctx)
             case .counter:
-                drawCounter(a, label: counterStyle.label(counterStart + counter), ctx: ctx)
-                counter += 1
-            case .blur: break
+                drawCounter(a, label: counterStyle.label(counterStart + (canvas.counterIndex(of: a.id) ?? 0)), ctx: ctx)
+            case .blur, .spotlight: break
             }
             ctx.restoreGState()
         }
@@ -362,6 +361,27 @@ struct CanvasRenderer {
         Self.withFlippedAppKit(ctx) {
             s.draw(with: r.insetBy(dx: p, dy: p), options: [.usesLineFragmentOrigin, .usesFontLeading])
         }
+    }
+
+    /// Dims the pictures everywhere except inside the spotlights. The dimming has the pictures'
+    /// own shape, so the see-through corners of a window screenshot and the margin stay clean.
+    private func drawSpotlights(ctx: CGContext) {
+        guard let dimming = canvas.dimming else { return }
+        ctx.saveGState()
+        ctx.setAlpha(CGFloat(dimming) / 10)
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        for img in canvas.images {
+            let cg = screenScale.map { ImageStore.scaled(id: img.imageID, data: images[img.imageID], pixelWidth: img.frame.width * $0) }
+                ?? ImageStore.cgImage(id: img.imageID, data: images[img.imageID])
+            if let cg { Self.drawImage(cg, in: img.frame, ctx: ctx) }
+        }
+        ctx.setBlendMode(.sourceIn)
+        ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+        ctx.fill(CGRect(origin: .zero, size: canvas.size))
+        ctx.setBlendMode(.clear)
+        for a in canvas.annotations where a.kind == .spotlight { ctx.fill(a.rect) }
+        ctx.endTransparencyLayer()
+        ctx.restoreGState()
     }
 
     private func drawBlur(_ a: Annotation, ctx: CGContext) {

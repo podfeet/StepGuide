@@ -4,6 +4,7 @@ import SwiftUI
 /// annotation of that kind will be drawn with. Changes are saved as that kind's default.
 struct NewAnnotationStyleSection: View {
     let kind: AnnotationKind
+    let editor: EditorState
     private var presets: PresetStore { PresetStore.shared }
 
     private func style<T>(_ kp: WritableKeyPath<AnnotationStyle, T>) -> Binding<T> {
@@ -58,6 +59,8 @@ struct NewAnnotationStyleSection: View {
                 shadowControls
             case .blur:
                 LabeledSlider(title: "Block size", value: style(\.size), range: 4...40)
+            case .spotlight:
+                DimmingSlider(editor: editor)
             }
         } header: {
             Label("New \(kind.displayName)", systemImage: kind.symbol)
@@ -75,5 +78,17 @@ struct NewAnnotationStyleSection: View {
                 ForEach(ShadowDirection.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
         }
+    }
+}
+
+/// How dark the step's spotlights make the rest of the picture.
+struct DimmingSlider: View {
+    let editor: EditorState
+    var body: some View {
+        LabeledSlider(title: "Dimming", value: Binding(
+            get: { Double(editor.dimming) },
+            set: { let n = Int($0.rounded()); if n != editor.dimming { editor.setDimming(n) } }), range: 1...9)
+        Text("Or press 1 (slight) to 9 (dark). All spotlights in a step share this.")
+            .font(.caption).foregroundStyle(.secondary)
     }
 }

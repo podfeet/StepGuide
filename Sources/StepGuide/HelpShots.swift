@@ -115,7 +115,17 @@ enum HelpShots {
             save(crop(full, points: CGRect(x: window.frame.width - 300, y: 0, width: 300, height: window.frame.height), window: window), "inspector-annotation.png")
         }
 
+        // A spotlight, only for its own picture.
+        let withoutSpotlight = editor.currentStep!.canvas
+        editor.place(.spotlight, at: CGRect(x: 14, y: 50, width: size.width - 28, height: 138))
+        editor.updateStep { $0.canvas.dimming = 5 }   // The standard amount, whatever yours is.
+        editor.documentDidChange()   // The sample binding doesn't report its own changes.
+        await pause(1)
+        _ = await shot(window, "spotlight.png")
         editor.clearCanvasSelection()
+        editor.updateStep { $0.canvas = withoutSpotlight }
+        editor.documentDidChange()
+
         editor.tool = .arrow
         await pause(1)
         if let full = await shot(window, "new-style.png") {

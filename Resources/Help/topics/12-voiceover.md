@@ -4,7 +4,7 @@ Summary: Everything in StepGuide works with VoiceOver and the keyboard, includin
 
 ## Annotations with VoiceOver
 
-Each annotation is its own VoiceOver item, described using nearby text from the screenshot, for example “Counter 2, near ‘Capture shortcut’”. VoiceOver actions on each one move it, resize it, delete it and, for counters, renumber it.
+Each annotation is its own VoiceOver item, described using nearby text from the screenshot, for example “Counter 2, near ‘Capture shortcut’”. VoiceOver actions on each one move it, resize it, bring it in front of the others or send it behind them, delete it and, for counters, renumber it.
 
 Each picture is a VoiceOver item too, read before the annotations. Press it (VO-Space) to select it and show its settings in the right sidebar.
 
@@ -20,7 +20,8 @@ To add an annotation without pointing, use [Adding Annotations at Text](help:add
 
 Click the picture (or Tab to it) so the canvas has focus, then:
 
-- **V A R O H T N B C**: Choose a tool (see [Annotation Tools](help:annotation-tools))
+- **V A R O H T N B S C**: Choose a tool (see [Annotation Tools](help:annotation-tools))
+- **1 to 9**: Set how much a spotlight dims the rest of the picture
 - **Return**: Add the current tool's annotation, or edit the selected text
 - **Tab, ⇧Tab**: Select the next or previous annotation, top to bottom and left to right. Past the last one, Tab moves on to the alt text; ⇧Tab before the first goes back to what is above the picture
 - **Arrow keys**: Move the selection 1 point (⇧ for 10)

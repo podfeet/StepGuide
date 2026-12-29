@@ -9,6 +9,6 @@ Summary: StepGuide reads the text in each screenshot. Pick any of it from a list
 3. Type in **Search text** to find the words you want, and select them in the list.
 4. Click **Add**.
 
-Counters and arrows go beside the text; boxes, ovals, highlights and blur go around it. Adjust the result with the Select tool if you like.
+Counters and arrows go beside the text; boxes, ovals, highlights, blur and spotlights go around it. Adjust the result with the Select tool if you like.
 
 This works well with VoiceOver and the keyboard, since there's no need to point. See [VoiceOver and the Keyboard](help:voiceover).

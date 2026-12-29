@@ -71,7 +71,7 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
 - Steps: sidebar outline with auto-numbering (1., 2., 2.1), indent ⌘] / outdent ⌘[, drag to
   reorder, delete with ⌘⌫ (Edit ▸ Undo brings it back), text above or below the image.
 - Markdown text with a Markdown menu (⌘B, ⌘I, ⌘E code, ⌘K link, ⌘⇧7 numbered list) and a preview.
-- Annotations: arrow, rectangle, ellipse, highlight, text, counter, blur, crop. Counters
+- Annotations: arrow, rectangle, ellipse, highlight, text, counter, blur, spotlight, crop. Counters
   renumber themselves, can start at any number, use 1/A/a styles, and pair with the step's
   numbered list. The right sidebar sets color, thickness, size, arrow ends, fill, blur
   amount and shadow (size and direction, lower right by default) for the selected annotation,
@@ -89,7 +89,7 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
 - Each annotation is its own VoiceOver element, described in words using text found in the
   screenshot (for example “Counter 2, near ‘All Contacts’. List item: Tap mobile”), with
   actions to move, resize, delete and renumber.
-- Tool keys V A R O H T N B C work anywhere in the window except while typing. On the canvas: Return adds the current tool's annotation; Tab
+- Tool keys V A R O H T N B S C work anywhere in the window except while typing. On the canvas: Return adds the current tool's annotation; Tab
   goes through the annotations, then leaves the canvas; arrows move (⇧ for 10 points); ⌥-arrows resize; Delete removes.
 - **Add Annotation at Text…** (⌥⌘F) places a counter, box, arrow or other annotation next to
   any text found in the screenshot, without pointing.

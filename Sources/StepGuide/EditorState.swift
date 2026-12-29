@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Tool: String, CaseIterable, Identifiable {
-    case select, arrow, rectangle, ellipse, highlight, text, counter, blur, crop
+    case select, arrow, rectangle, ellipse, highlight, text, counter, blur, spotlight, crop
     var id: String { rawValue }
 
     var kind: AnnotationKind? { AnnotationKind(rawValue: rawValue) }
@@ -34,6 +34,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .text: "t"
         case .counter: "n"
         case .blur: "b"
+        case .spotlight: "s"
         case .crop: "c"
         }
     }
@@ -373,7 +374,36 @@ final class EditorState {
 
     // MARK: Annotations
 
-    func addAnnotation(_ a: Annotation) {
+    /// Handles a key pressed while not typing: a letter chooses a tool, and 1 to 9 set how dark a
+    /// spotlight makes the rest of the picture. Returns false if the key means nothing here.
+    func pressedKey(_ ch: Character) -> Bool {
+        if let n = ch.wholeNumberValue, (1...9).contains(n) {
+            guard selectedAnnotation.map({ $0.kind == .spotlight }) ?? (tool == .spotlight) else { return false }
+            setDimming(n)
+            announce("Dimming \(n) of 9")
+            return true
+        }
+        guard let t = Tool.allCases.first(where: { $0.key == ch }) else { return false }
+        tool = t
+        announce("\(t.label) tool")
+        return true
+    }
+
+    /// The step's spotlight dimming, or what its first spotlight will have.
+    var dimming: Int { currentStep?.canvas.dimming ?? PresetStore.shared.style(for: .spotlight).dimming }
+
+    /// Changes every spotlight in the step, and the next one drawn.
+    func setDimming(_ n: Int) {
+        updateStep { $0.canvas.dimming = n }
+        var style = PresetStore.shared.style(for: .spotlight)
+        style.dimming = n
+        PresetStore.shared.setDefault(style, for: .spotlight)
+    }
+
+    func addAnnotation(_ new: Annotation) {
+        var a = new
+        // Another spotlight matches the ones already in the step.
+        if a.kind == .spotlight { a.style.dimming = dimming }
         updateStep { $0.canvas.annotations.append(a) }
         selectedAnnotationID = a.id
         selectedImageID = nil
@@ -476,6 +506,31 @@ final class EditorState {
         return true
     }
 
+    /// Whether the selected annotation can be moved in front of or behind others.
+    var canArrangeSelection: Bool {
+        guard let id = selectedAnnotationID, let all = currentStep?.canvas.arrangeable else { return false }
+        return all.count > 1 && all.contains { $0.id == id }
+    }
+
+    /// Moves the selected annotation in front of or behind the others. Counters keep their numbers.
+    func moveSelectedAnnotation(_ move: LayerMove) {
+        guard canArrangeSelection, let id = selectedAnnotationID, var canvas = currentStep?.canvas else { return }
+        guard canvas.moveLayer(of: id, move) else {
+            NSSound.beep()
+            announce(move == .front || move == .forward ? "Already at the front" : "Already at the back")
+            return
+        }
+        updateStep { $0.canvas = canvas }
+        let order = canvas.arrangeable
+        let place = "Layer \((order.firstIndex { $0.id == id } ?? 0) + 1) of \(order.count)"
+        switch move {
+        case .front: announce("Brought to front")
+        case .forward: announce("Brought forward. \(place)")
+        case .backward: announce("Sent backward. \(place)")
+        case .back: announce("Sent to back")
+        }
+    }
+
     /// Moves a counter one place earlier or later in the numbering.
     func moveCounter(_ delta: Int) {
         guard let id = selectedAnnotationID, let step = currentStep else { return }
@@ -484,7 +539,11 @@ final class EditorState {
         guard let ci = counterPositions.firstIndex(where: { anns[$0].id == id }) else { return }
         let cj = ci + delta
         guard counterPositions.indices.contains(cj) else { NSSound.beep(); return }
-        updateStep { $0.canvas.annotations.swapAt(counterPositions[ci], counterPositions[cj]) }
+        updateStep { s in
+            let layers = s.canvas.arrangeable.map(\.id)   // Renumbering doesn't change what's in front.
+            s.canvas.annotations.swapAt(counterPositions[ci], counterPositions[cj])
+            s.canvas.setLayers(layers)
+        }
         if let label = currentStep?.counterLabel(for: id) { announce("Now counter \(label)") }
     }
 
@@ -508,7 +567,7 @@ final class EditorState {
         var a = Annotation(kind: kind, start: .zero, end: .zero, style: PresetStore.shared.style(for: kind))
         let size = step.canvas.size
         switch kind {
-        case .rectangle, .ellipse, .highlight, .blur:
+        case .rectangle, .ellipse, .highlight, .blur, .spotlight:
             let box = r.insetBy(dx: kind == .highlight ? -2 : -6, dy: kind == .highlight ? -1 : -5)
             a.start = box.origin; a.end = CGPoint(x: box.maxX, y: box.maxY)
         case .counter:

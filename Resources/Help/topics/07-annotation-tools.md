@@ -1,6 +1,6 @@
 # Annotation Tools
 Section: Annotating
-Summary: Draw arrows, boxes, ovals, highlights, text, numbered counters and blur on a screenshot. Each tool has a one-letter key.
+Summary: Draw arrows, boxes, ovals, highlights, text, numbered counters, blur and spotlights on a screenshot. Each tool has a one-letter key.
 
 ![The toolbar. The tools are in the middle, from Select to Crop.](images/toolbar.png)
 
@@ -14,9 +14,10 @@ Choose a tool from the middle of the toolbar, or press its key. The keys work an
 - **Text** (T): Click to place text, then type
 - **Counter** (N): Click to place a numbered circle: 1, 2, 3…
 - **Blur** (B): Drag across anything private to blur it
+- **Spotlight** (S): Drag around the part that matters to dim the rest of the picture
 - **Crop** (C): Drag across the part of the picture to keep
 
-After you draw, the new annotation is selected, and you can drag its handles to adjust it with any tool. You can also drag any annotation to move it without changing tools: the pointer becomes an open hand over one you can move. Rectangles and ellipses are picked up by their outline, so you can still draw inside them. With the Text tool, click text to edit it, or drag it to move it.
+After you draw, the new annotation is selected, and you can drag its handles to adjust it with any tool. You can also drag any annotation to move it without changing tools: the pointer becomes an open hand over one you can move. Rectangles, ellipses and spotlights are picked up by their outline, so you can still draw inside them. With the Text tool, click text to edit it, or drag it to move it.
 
 ## Changing an annotation
 
@@ -25,4 +26,23 @@ After you draw, the new annotation is selected, and you can drag its handles to 
 - **Delete:** press Delete.
 - **Style:** change its color, size and shadow in the inspector. See [Styling Annotations](help:styling).
 
-Blur always sits right on the picture, under every other annotation, so arrows and counters drawn over it stay sharp.
+## Spotlight
+
+![A spotlight around the capture settings, with the rest of the screenshot dimmed.](images/spotlight.png)
+
+Everything in the picture outside the spotlight is dimmed. While a spotlight is selected, or the Spotlight tool is chosen, press a number to set how much: **1** dims slightly, **5** is the usual amount and **9** is nearly black. The **Dimming** slider in the inspector does the same.
+
+Draw more than one to light up several parts. All the spotlights in a step share the same dimming.
+
+Guides that use a spotlight need a version of StepGuide that has this tool; version 0.5 can't open them.
+
+## In front or behind
+
+When annotations overlap, the newest is in front. To change that, select one and use the **Arrange** buttons in the inspector, or **Step > Arrange Annotation** in the menu bar:
+
+- **Bring to Front** and **Send to Back** move it past all the others.
+- **Bring Forward** and **Send Backward** move it past one at a time.
+
+Counters keep their numbers when you do this.
+
+Blur and spotlights always sit right on the picture, under every other annotation, so arrows and counters drawn over them stay sharp and bright.
