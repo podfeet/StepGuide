@@ -1,5 +1,6 @@
 #!/bin/zsh
 # Remakes the pictures in the help (Resources/Help/images) from a real StepGuide window.
+# Add --welcome-only to retake just the welcome window.
 # Windows appear on screen for about half a minute; leave the Mac alone until it finishes.
 # Opened with `open` so StepGuide's own Screen Recording permission applies.
 set -euo pipefail
@@ -13,6 +14,7 @@ open -n -W build/StepGuide.app --args -ApplePersistenceIgnoreState YES \
   -hotKeyCode 21 -hotKeyModifiers 768 -hotKeyCharacter 4 \
   -pdfHeaderFooter '<>' -pdfHeaderFooterIcon '<>' -pdfLandscape NO \
   -pdfKeepStepsTogether YES -exportMaxImageWidth 0 \
-  --help-screenshots "$PWD/Resources/Help/images"
+  -showWelcomeAtLaunch YES \
+  --help-screenshots "$PWD/Resources/Help/images" "$@"
 scripts/build-app.sh >/dev/null   # Copy the new pictures into the app.
 ls Resources/Help/images

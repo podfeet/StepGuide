@@ -14,6 +14,8 @@ The window has three parts:
 
 ## Take the tour
 
+![The welcome window, with buttons to take the tour, start a new guide, open a guide or read the help.](images/welcome.png)
+
 StepGuide opens with a welcome window. Click **Take the Tour** and a practice guide opens, with bubbles that point out the main parts of the window one at a time. **Next** and **Back** move through them, and Esc ends the tour. You can try things in the practice guide while a bubble is showing.
 
 If you'd rather not see the welcome window, turn off **Show this window when StepGuide opens**. To see it again, choose **Help ▸ Welcome to StepGuide**. **Help ▸ Take the Tour** starts the tour at any time.

@@ -4,7 +4,7 @@ import SwiftUI
 /// Development tool that makes the pictures in the help. It opens a real StepGuide window with
 /// a small sample guide, sets it up for each picture and photographs the window with
 /// /usr/sbin/screencapture. Run it from Finder's side so Screen Recording permission applies:
-///   scripts/make-help-screenshots.sh
+///   scripts/make-help-screenshots.sh   (--welcome-only for just the welcome window)
 /// which keeps your open documents from reopening and shows the standard ⌘⇧4 shortcut.
 @MainActor
 enum HelpShots {
@@ -14,7 +14,12 @@ enum HelpShots {
         out = output
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         NSApp.activate()
-        // Close anything the app opened at launch (an open panel or an untitled document).
+        await pause(1)
+        if let welcome = NSApp.windows.first(where: { $0.isVisible && $0.identifier?.rawValue.hasPrefix(WelcomeView.windowID) == true }) {
+            _ = await shot(welcome, "welcome.png")
+        } else { print("Couldn't find the welcome window.") }
+        if CommandLine.arguments.contains("--welcome-only") { return }
+        // Close anything the app opened at launch (the welcome window, an open panel or an untitled document).
         for w in NSApp.windows where w.isVisible { w.close() }
         await pause(0.5)
 
