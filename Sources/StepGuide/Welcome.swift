@@ -89,15 +89,25 @@ enum Tour: Int, CaseIterable {
         case .capture:
             "The camera, at the left end of the toolbar, takes a screenshot and adds it as a new step. From any other app, press \(HotKey.current.display) instead.\n\nmacOS asks for Screen Recording permission the first time."
         case .steps:
-            "The sidebar on the left lists the guide's steps, numbered for you. Drag them to change the order. Click the guide's name at the top to change its title and description."
+            "The sidebar on the left lists the guide's steps, numbered for you. Drag them to change the order.\n\nAbove the steps is the guide itself, here called “Practice Guide”. Click it to give your guide a title and description."
         case .tools:
-            "In the middle of the toolbar. Choose a tool, then drag on the screenshot. Each has a letter key: A for an arrow, N for a numbered counter, S for a spotlight."
+            "Choose a tool, then drag on the screenshot. Hover over each tool to learn the single letter key that chooses it, e.g. N for numbered counters."
         case .instructions:
-            "Write what to do here, next to the screenshot. The items of a numbered list go with the numbered counters on the picture."
+            "Add any written instructions that will be displayed above (or below) the screenshot. You can also add numbered lists to correspond to any numbered counters you've added to the screenshot."
         case .inspector:
             "The panel on the right has the settings for whatever is selected: the step, a picture or an annotation. Select an arrow, for example, to change its color."
         case .export:
             "At the right end of the toolbar. Preview your guide, then save it as a PDF, a web page or Markdown.\n\nThat's the tour. Play with this practice guide as much as you like, then choose File ▸ New to make your own."
+        }
+    }
+
+    /// What VoiceOver reads, where the text shown relies on seeing or hovering.
+    var spokenText: String {
+        switch self {
+        case .tools:
+            "In the middle of the toolbar. Choose a tool, then drag on the screenshot. Each tool has a single letter key that chooses it, for example N for numbered counters. The Keyboard Shortcuts topic in StepGuide Help lists them all."
+        case .instructions: "Under the step's title. " + text
+        default: text
         }
     }
 
@@ -217,10 +227,11 @@ struct TourBubble: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($headingFocused)
                 Spacer()
-                Text("\(stop.rawValue + 1) of \(Tour.allCases.count)").font(.callout).foregroundStyle(.secondary)
+                Text("\(stop.rawValue + 1) of \(Tour.allCases.count)").font(.callout).foregroundStyle(.black.opacity(0.65))
                     .accessibilityHidden(true)
             }
             Text(stop.text).fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(stop.spokenText)
             HStack {
                 if stop.next != nil {
                     Button("End Tour") { editor.showTour(nil) }
@@ -237,6 +248,10 @@ struct TourBubble: View {
         }
         .padding(16)
         .frame(width: 320)
+        // Pale yellow, like a sticky note, with dark text in Dark Mode too.
+        .foregroundStyle(.black)
+        .environment(\.colorScheme, .light)
+        .background(Color(red: 1, green: 0.97, blue: 0.76).padding(-40))   // Beyond the edges, to color the arrow.
         // Clicking elsewhere leaves the bubble open, so things can be tried along the way.
         .interactiveDismissDisabled()
         // Esc ends the tour whether the bubble or the guide's window has the focus.
