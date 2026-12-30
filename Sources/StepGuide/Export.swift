@@ -8,10 +8,12 @@ enum ExportFormat { case pdf, html, htmlFolder, markdown }
 @MainActor
 enum Exporter {
     /// maxImageWidth is the preview's choice, in points; 0 leaves images at their own size.
-    static func run(_ format: ExportFormat, editor: EditorState, maxImageWidth: CGFloat = 0) {
+    /// False if nothing was saved, because it was cancelled or failed.
+    @discardableResult
+    static func run(_ format: ExportFormat, editor: EditorState, maxImageWidth: CGFloat = 0) -> Bool {
         let doc = editor.doc
         let guide = doc.guide
-        guard format == .pdf || confirmMissingAltText(in: guide) else { return }
+        guard format == .pdf || confirmMissingAltText(in: guide) else { return false }
 
         let baseName = safeName(guide.subject.isEmpty ? (editor.fileURL?.deletingPathExtension().lastPathComponent ?? "Guide") : guide.subject)
         let panel = NSSavePanel()
@@ -23,7 +25,7 @@ enum Exporter {
         case .htmlFolder: panel.allowedContentTypes = [.folder]; panel.nameFieldStringValue = baseName
             panel.message = "Creates a folder with index.html and an images folder."
         }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
         do {
             switch format {
             case .pdf:
@@ -42,8 +44,10 @@ enum Exporter {
             }
             NSWorkspace.shared.activateFileViewerSelecting([shown])
             editor.announce("Exported")
+            return true
         } catch {
             NSAlert(error: error).runModal()
+            return false
         }
     }
 

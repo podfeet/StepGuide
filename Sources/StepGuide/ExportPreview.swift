@@ -9,12 +9,11 @@ enum ExportPreview {
     private static var windows: [NSWindow] = []
 
     static func show(_ format: ExportFormat, editor: EditorState) {
-        let view = ExportPreviewView(format: format, editor: editor)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 900),
                               styleMask: [.titled, .closable, .resizable, .miniaturizable],
                               backing: .buffered, defer: false)
         window.title = "\(format == .pdf ? "PDF" : "HTML") Preview — \(editor.doc.guide.subject.isEmpty ? "Guide" : editor.doc.guide.subject)"
-        window.contentView = NSHostingView(rootView: view)
+        window.contentView = NSHostingView(rootView: ExportPreviewView(format: format, editor: editor) { [weak window] in window?.close() })
         window.isReleasedWhenClosed = false
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -28,13 +27,16 @@ enum ExportPreview {
 struct ExportPreviewView: View {
     let format: ExportFormat
     let editor: EditorState
+    /// Closes the preview once its guide is saved.
+    let close: () -> Void
     /// The guide as it was when the preview opened (or was last refreshed). Reading the live
     /// document here would rebuild the whole export on every keystroke in the editor.
     @State private var snapshot: GuideDocument
 
-    init(format: ExportFormat, editor: EditorState) {
+    init(format: ExportFormat, editor: EditorState, close: @escaping () -> Void) {
         self.format = format
         self.editor = editor
+        self.close = close
         _snapshot = State(initialValue: editor.doc)
     }
     @AppStorage("pdfKeepStepsTogether") private var keepTogether = true
@@ -58,9 +60,8 @@ struct ExportPreviewView: View {
         }
     }
 
-    @ViewBuilder private var settingsControls: some View {
-        ExportSettingsControls(format: format)
-        MaxImageWidthSlider(maxImageWidth: $maxImageWidth)
+    private func save(_ format: ExportFormat) {
+        if Exporter.run(format, editor: editor, maxImageWidth: maxImageWidth) { close() }
     }
 
     /// Saved in the guide, like step numbering, so it's changed there as well as in the preview.
@@ -77,13 +78,13 @@ struct ExportPreviewView: View {
         Button("Refresh") { snapshot = editor.doc }
             .help("Show changes made to the guide since this preview opened")
         if format == .pdf {
-            Button("Save…") { Exporter.run(.pdf, editor: editor, maxImageWidth: maxImageWidth) }
+            Button("Save…") { save(.pdf) }
                 .keyboardShortcut("s", modifiers: .command)
                 .buttonStyle(.borderedProminent)
         } else {
-            Button("Save Single File…") { Exporter.run(.html, editor: editor, maxImageWidth: maxImageWidth) }
+            Button("Save Single File…") { save(.html) }
                 .help("One file with the images inside it")
-            Button("Save Folder…") { Exporter.run(.htmlFolder, editor: editor, maxImageWidth: maxImageWidth) }
+            Button("Save Folder…") { save(.htmlFolder) }
                 .keyboardShortcut("s", modifiers: .command)
                 .buttonStyle(.borderedProminent)
                 .help("index.html and an images folder")
@@ -92,12 +93,19 @@ struct ExportPreviewView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // One row when the window is wide enough; otherwise the buttons go on a second row.
+            // As few rows as the window has room for. The table of contents comes first, where it's
+            // easy to notice.
+            let width = MaxImageWidthSlider(maxImageWidth: $maxImageWidth)
             ViewThatFits(in: .horizontal) {
-                HStack { settingsControls; contentsToggle; headerFooterButton; Spacer(minLength: 16); saveButtons }
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack { settingsControls }
-                    HStack { contentsToggle; headerFooterButton; Spacer(); saveButtons }
+                HStack(spacing: 20) { contentsToggle; ExportSettingsControls(format: format); width; headerFooterButton; Spacer(minLength: 0); HStack { saveButtons } }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 20) { contentsToggle; ExportSettingsControls(format: format); if format != .pdf { width } }
+                    HStack(spacing: 20) { if format == .pdf { width }; headerFooterButton; Spacer(minLength: 0); HStack { saveButtons } }
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 14) { contentsToggle; ExportSettingsControls(format: format) }
+                    width
+                    HStack { headerFooterButton; Spacer(minLength: 0); saveButtons }
                 }
             }
             .padding(10)

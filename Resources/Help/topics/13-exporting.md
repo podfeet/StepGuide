@@ -6,7 +6,7 @@ Summary: Share a guide as a PDF, a web page (a folder or a single file), Markdow
 
 Choose **File ▸ Export**, or click the **Export** button in the toolbar:
 
-- **Preview PDF…** and **Preview HTML…** show the result before you save. Change the settings at the top and the preview updates. Click **Refresh** to show changes you've made to the guide since opening the preview.
+- **Preview PDF…** and **Preview HTML…** show the result before you save. Change the settings at the top and the preview updates. Click **Refresh** to show changes you've made to the guide since opening the preview. The preview closes once you save.
 - **Export as PDF…** saves a PDF.
 - **Export as HTML Folder…** saves a folder with `index.html` and an `images` folder. It's small and easy to edit, or to post to a website such as WordPress.
 - **Export as Single HTML File…** saves one file with the pictures inside it. It's easy to send, but large.
