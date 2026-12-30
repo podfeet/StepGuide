@@ -340,6 +340,8 @@ struct DocumentInspector: View {
     var body: some View {
         Section("Guide") {
             Toggle("Number steps automatically", isOn: editor.document.guide.autoNumber)
+            Toggle("Table of contents in exports", isOn: editor.document.guide.showsContents)
+                .help("Start PDF, HTML and Markdown exports with a list of links to the steps")
             LabeledContent("Steps", value: "\(editor.doc.guide.steps.count)")
             let missing = editor.doc.guide.steps.filter(\.isMissingAltText).count
             LabeledContent("Steps missing alt text", value: "\(missing)")

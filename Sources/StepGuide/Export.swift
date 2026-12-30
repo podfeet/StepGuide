@@ -77,6 +77,20 @@ enum Exporter {
         return n + (step.title.isEmpty ? "Untitled step" : step.title)
     }
 
+    /// The table of contents, or nothing if the guide doesn't have one. Depth is the step's level,
+    /// except that it never goes in by more than one at a time, so lists can nest properly.
+    static func contents(_ guide: Guide, numbers: [UUID: String]) -> [(step: Step, title: String, depth: Int)] {
+        guard guide.showsContents else { return [] }
+        var depth = -1
+        return guide.steps.map { step in
+            depth = min(max(0, step.level), depth + 1)
+            return (step, heading(step, numbers: numbers, guide: guide), depth)
+        }
+    }
+
+    /// The name that links go to, in web pages and PDFs.
+    private static func anchor(_ step: Step) -> String { "step-\(step.id.uuidString.prefix(8))" }
+
     // MARK: Markdown folder
 
     static func markdown(_ doc: GuideDocument, to folder: URL) throws {
@@ -88,7 +102,19 @@ enum Exporter {
         let pngs = stepImages(doc)
         var md = "# \(guide.subject.isEmpty ? "Guide" : guide.subject)\n\n"
         if !guide.summary.isEmpty { md += guide.summary + "\n\n" }
+        let contents = contents(guide, numbers: numbers)
+        if !contents.isEmpty {
+            md += "## Contents\n\n"
+            for (i, entry) in contents.enumerated() {
+                let title = entry.title.replacingOccurrences(of: "\\", with: "\\\\")
+                    .replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
+                md += String(repeating: "    ", count: entry.depth) + "- [\(title)](#step-\(i + 1))\n"
+            }
+            md += "\n"
+        }
         for (i, step) in guide.steps.enumerated() {
+            // Markdown apps each make their own names for headings, so links need names of our own.
+            if !contents.isEmpty { md += "<a id=\"step-\(i + 1)\"></a>\n\n" }
             md += String(repeating: "#", count: min(6, step.level + 2)) + " " + heading(step, numbers: numbers, guide: guide) + "\n\n"
             var image = ""
             if let png = pngs[step.id] {
@@ -128,10 +154,12 @@ enum Exporter {
         let title = MarkdownParser.escapeHTML(guide.subject.isEmpty ? "Guide" : guide.subject)
         var body = "<header><h1>\(title)</h1>"
         if !guide.summary.isEmpty { body += MarkdownParser.html(guide.summary, headingOffset: 1) }
-        body += "</header>\n<main>\n"
+        body += "</header>\n"
+        body += contentsHTML(contents(guide, numbers: numbers))
+        body += "<main>\n"
         for step in guide.steps {
             let level = min(6, step.level + 2)
-            var section = "<section class=\"step level-\(step.level)\" id=\"step-\(step.id.uuidString.prefix(8))\">\n"
+            var section = "<section class=\"step level-\(step.level)\" id=\"\(anchor(step))\">\n"
             section += "<h\(level)>\(MarkdownParser.escapeHTML(heading(step, numbers: numbers, guide: guide)))</h\(level)>\n"
             let text = step.text.isEmpty ? "" : "<div class=\"text\">\(MarkdownParser.html(step.text, headingOffset: level))</div>\n"
             var figure = ""
@@ -161,6 +189,10 @@ enum Exporter {
         header { border-bottom: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); margin-bottom: 28px; padding-bottom: 12px; }
         h1 { font-size: 2.1em; margin: 0 0 .3em; }
         .step h2, .step h3, .step h4 { color: var(--accent); margin: 1.6em 0 .5em; }
+        nav { border-bottom: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); margin-bottom: 28px; padding-bottom: 20px; }
+        nav h2 { font-size: 1.3em; margin: 0 0 .5em; }
+        nav ul { list-style: none; margin: 0; padding: 0; } nav ul ul { padding-left: 1.5em; }
+        nav li { margin: .3em 0; }
         .level-1 { margin-left: 1.5em; } .level-2 { margin-left: 3em; } .level-3 { margin-left: 4.5em; }
         figure { margin: 14px 0 24px; }
         figure img { max-width: 100%; height: auto; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
@@ -176,6 +208,18 @@ enum Exporter {
         </body>
         </html>
         """
+    }
+
+    private static func contentsHTML(_ entries: [(step: Step, title: String, depth: Int)]) -> String {
+        guard !entries.isEmpty else { return "" }
+        var out = "<nav aria-labelledby=\"contents\">\n<h2 id=\"contents\">Contents</h2>\n"
+        var depth = -1
+        for e in entries {
+            out += e.depth > depth ? "<ul>\n" : "</li>\n" + String(repeating: "</ul>\n</li>\n", count: depth - e.depth)
+            out += "<li><a href=\"#\(anchor(e.step))\">\(MarkdownParser.escapeHTML(e.title))</a>"
+            depth = e.depth
+        }
+        return out + "</li>\n" + String(repeating: "</ul>\n</li>\n", count: depth) + "</ul>\n</nav>\n"
     }
 
     // MARK: PDF (US Letter, drawn directly with Core Graphics)
@@ -202,14 +246,17 @@ enum Exporter {
 
     static func pdf(_ doc: GuideDocument, options: PDFOptions = .current) -> Data {
         let hf = options.headerFooter
-        // "1 of 5" needs the page count before the first page is drawn, so lay the guide out
-        // once without drawing anything.
-        let total = hf.number != .none && hf.numberStyle.needsTotal
-            ? layoutPDF(doc, options: options, totalPages: 0, countOnly: true).pages : 0
-        return layoutPDF(doc, options: options, totalPages: total, countOnly: false).data
+        // "1 of 5" and the table of contents need page numbers before the first page is drawn, so
+        // lay the guide out once without drawing anything.
+        guard doc.guide.showsContents || (hf.number != .none && hf.numberStyle.needsTotal) else {
+            return layoutPDF(doc, options: options, totalPages: 0, countOnly: false).data
+        }
+        let first = layoutPDF(doc, options: options, totalPages: 0, countOnly: true)
+        return layoutPDF(doc, options: options, totalPages: first.pages, stepPages: first.stepPages, countOnly: false).data
     }
 
-    private static func layoutPDF(_ doc: GuideDocument, options: PDFOptions, totalPages: Int, countOnly: Bool) -> (data: Data, pages: Int) {
+    private static func layoutPDF(_ doc: GuideDocument, options: PDFOptions, totalPages: Int, stepPages: [UUID: Int] = [:],
+                                  countOnly: Bool) -> (data: Data, pages: Int, stepPages: [UUID: Int]) {
         let guide = doc.guide
         let numbers = guide.numberLabels()
         let keepStepsTogether = options.keepStepsTogether
@@ -222,12 +269,15 @@ enum Exporter {
         guard let consumer = CGDataConsumer(data: data as CFMutableData),
               let ctx = CGContext(consumer: consumer, mediaBox: &mediaBox,
                                   [kCGPDFContextTitle: guide.subject, kCGPDFContextCreator: "StepGuide"] as CFDictionary)
-        else { return (Data(), 0) }
+        else { return (Data(), 0, [:]) }
 
         let icon = options.headerFooter.icon == .none || countOnly ? nil : options.icon.flatMap(ImageStore.decode)
         let titleText = guide.subject.isEmpty ? "Guide" : guide.subject
         var y: CGFloat = 0
         var pageNumber = 0
+        /// The page each step starts on, found while laying out.
+        var startPages: [UUID: Int] = [:]
+        let contents = contents(guide, numbers: numbers)
         /// While measuring a step, layout advances y but draws nothing and never breaks pages.
         var measuring = false
         let usableHeight = page.height - margin * 2 - footerSpace + 20
@@ -333,6 +383,33 @@ enum Exporter {
         if !guide.summary.isEmpty { markdown(guide.summary, indent: 0); y += 8 }
 
         let headingColor = NSColor(srgbRed: 0.05, green: 0.3, blue: 0.62, alpha: 1)
+        if !contents.isEmpty {
+            let numberWidth: CGFloat = 40
+            func text(_ s: String, size: CGFloat, weight: NSFont.Weight, color: NSColor, alignment: NSTextAlignment = .left) -> NSAttributedString {
+                let p = NSMutableParagraphStyle(); p.alignment = alignment
+                return NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color, .paragraphStyle: p])
+            }
+            ensure(60)
+            block(text("Contents", size: 16, weight: .bold, color: headingColor), indent: 0)
+            for e in contents {
+                let indent = CGFloat(e.depth) * 18
+                let title = text(e.title, size: 11.5, weight: e.depth == 0 ? .medium : .regular, color: NSColor(white: 0.12, alpha: 1))
+                let width = contentWidth - indent - numberWidth
+                let h = height(title, width)
+                ensure(h)
+                draw(title, at: CGPoint(x: margin + indent, y: y), width: width)
+                draw(text(stepPages[e.step.id].map(String.init) ?? "", size: 11.5, weight: .regular, color: NSColor(white: 0.12, alpha: 1), alignment: .right),
+                     at: CGPoint(x: margin + contentWidth - numberWidth, y: y), width: numberWidth)
+                // Links and the places they go are measured from the bottom of the page.
+                let link = CGRect(x: margin + indent, y: page.height - (y + h + 2), width: contentWidth - indent, height: h + 4)
+                ctx.setDestination(anchor(e.step) as CFString, for: link)
+                y += h + 5
+            }
+            y += 6
+            ctx.setFillColor(CGColor(gray: 0.8, alpha: 1))
+            ctx.fill(CGRect(x: margin, y: y, width: contentWidth, height: 0.5))
+            y += 10
+        }
         for step in guide.steps {
             let indent = CGFloat(step.level) * 22
             let h = NSAttributedString(string: heading(step, numbers: numbers, guide: guide), attributes: [
@@ -359,6 +436,11 @@ enum Exporter {
             }
             func layoutStep() {
                 y += 6
+                ensure(height(h, contentWidth - indent))
+                if !measuring {
+                    startPages[step.id] = pageNumber
+                    if !contents.isEmpty { ctx.addDestination(anchor(step) as CFString, at: CGPoint(x: margin, y: page.height - (y - 6))) }
+                }
                 block(h, indent: indent, spacingAfter: 8)
                 if step.mediaPosition == .textAbove {
                     markdown(step.text, indent: indent); drawImage()
@@ -391,6 +473,6 @@ enum Exporter {
         }
         endPage()
         ctx.closePDF()
-        return (data as Data, pageNumber)
+        return (data as Data, pageNumber, startPages)
     }
 }

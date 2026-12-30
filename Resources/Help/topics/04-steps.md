@@ -22,7 +22,7 @@ Steps are numbered automatically. To turn that off, select **Overview** and clea
 
 ![The Overview: the guide's title, its description, and every step at a glance.](images/overview.png)
 
-Click **Overview** at the top of the sidebar to give the guide a title and a description. Exports start with both. The overview also lists every step; click one to go to it.
+Click **Overview** at the top of the sidebar to give the guide a title and a description. Exports start with both, and can include a [table of contents](help:exporting). The overview also lists every step; click one to go to it.
 
 ## Text above or below the picture
 

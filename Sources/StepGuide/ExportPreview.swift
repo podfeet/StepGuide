@@ -63,6 +63,16 @@ struct ExportPreviewView: View {
         MaxImageWidthSlider(maxImageWidth: $maxImageWidth)
     }
 
+    /// Saved in the guide, like step numbering, so it's changed there as well as in the preview.
+    private var contentsToggle: some View {
+        Toggle("Table of contents", isOn: Binding(get: { snapshot.guide.showsContents }, set: {
+            snapshot.guide.showsContents = $0
+            editor.document.wrappedValue.guide.showsContents = $0
+        }))
+        .fixedSize()
+        .help("Start with a list of links to the steps. Saved with this guide.")
+    }
+
     @ViewBuilder private var saveButtons: some View {
         Button("Refresh") { snapshot = editor.doc }
             .help("Show changes made to the guide since this preview opened")
@@ -84,10 +94,10 @@ struct ExportPreviewView: View {
         VStack(spacing: 0) {
             // One row when the window is wide enough; otherwise the buttons go on a second row.
             ViewThatFits(in: .horizontal) {
-                HStack { settingsControls; headerFooterButton; Spacer(minLength: 16); saveButtons }
+                HStack { settingsControls; contentsToggle; headerFooterButton; Spacer(minLength: 16); saveButtons }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack { settingsControls }
-                    HStack { headerFooterButton; Spacer(); saveButtons }
+                    HStack { contentsToggle; headerFooterButton; Spacer(); saveButtons }
                 }
             }
             .padding(10)

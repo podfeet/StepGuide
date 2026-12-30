@@ -291,6 +291,81 @@ enum RenderTest {
         print(ok ? "OK" : "FAILED")
     }
 
+    /// Checks that the table of contents lists every step, with links and page numbers that go to it.
+    static func contentsTest(output: URL) {
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        var doc = GuideDocument()
+        doc.guide.subject = "Contents test"
+        doc.guide.summary = "What this guide is for."
+        // Enough steps for the contents to take two pages, going in and out by up to two levels.
+        let levels = [0, 1, 1, 0, 2, 1, 2]
+        for n in 1...70 {
+            var s = Step()
+            s.level = levels[n % levels.count]
+            s.title = "Topic\(n)z" + (n == 5 ? " with [brackets] & <angles>" : n == 9 ? String(repeating: " that goes on and on", count: 8) : "")
+            s.text = String(repeating: "Some instructions for this step. ", count: n % 4 * 12)
+            doc.guide.steps.append(s)
+        }
+        let plainHTML = Exporter.html(doc), plainPDF = PDFDocument(data: Exporter.pdf(doc, options: .init()))
+        check("off to begin with", !doc.guide.showsContents && !plainHTML.contains("<nav") && plainPDF?.string?.contains("Contents\n") == false)
+        let old = (try? JSONEncoder().encode(doc.guide)) ?? Data()
+        check("guides without one are saved as before", !String(decoding: old, as: UTF8.self).contains("tableOfContents")
+              && (try? JSONDecoder().decode(Guide.self, from: old)) == doc.guide)
+        doc.guide.showsContents = true
+        check("survives saving", (try? JSONEncoder().encode(doc.guide)).flatMap { try? JSONDecoder().decode(Guide.self, from: $0) }?.showsContents == true)
+
+        let html = Exporter.html(doc)
+        try? html.write(to: output.appendingPathComponent("contents.html"), atomically: true, encoding: .utf8)
+        func matches(_ pattern: String, _ s: String) -> [String] {
+            let r = try! NSRegularExpression(pattern: pattern)
+            return r.matches(in: s, range: NSRange(s.startIndex..., in: s)).map { (s as NSString).substring(with: $0.range(at: 1)) }
+        }
+        let targets = matches("<section class=\"[^\"]*\" id=\"([^\"]*)\"", html)
+        check("HTML links match the steps in order", targets.count == 70 && matches("<a href=\"#([^\"]*)\"", html) == targets)
+        // The nesting is well formed only if an XML parser accepts it.
+        let nav = html.range(of: "<nav")!.lowerBound..<html.range(of: "</nav>")!.upperBound
+        check("HTML lists nest properly", (try? XMLDocument(xmlString: String(html[nav]))) != nil)
+
+        let folder = output.appendingPathComponent("markdown")
+        try? Exporter.markdown(doc, to: folder)
+        let md = (try? String(contentsOf: folder.appendingPathComponent("index.md"), encoding: .utf8)) ?? ""
+        check("Markdown links match the steps in order", matches("\\]\\(#(step-\\d+)\\)", md).count == 70
+              && matches("\\]\\(#(step-\\d+)\\)", md) == matches("<a id=\"(step-\\d+)\"", md))
+
+        for landscape in [false, true] {
+            var hf = HeaderFooter(); hf.numberStyle = .pageOfTotal
+            let data = Exporter.pdf(doc, options: .init(landscape: landscape, headerFooter: hf))
+            try? data.write(to: output.appendingPathComponent(landscape ? "contents-landscape.pdf" : "contents.pdf"))
+            guard let pdf = PDFDocument(data: data) else { check("PDF opens", false); continue }
+            let name = landscape ? "landscape PDF" : "PDF"
+            var links: [(page: PDFPage, link: PDFAnnotation)] = []
+            for i in 0..<pdf.pageCount {
+                let page = pdf.page(at: i)!
+                links += page.annotations.filter { $0.type == "Link" }.sorted { $0.bounds.midY > $1.bounds.midY }.map { (page, $0) }
+            }
+            check("\(name) has a link for each step, over \(Set(links.map { pdf.index(for: $0.page) }).count) pages", links.count == 70)
+            var wrong: [String] = []
+            for (n, l) in zip(1..., links) {
+                let row = l.page.selection(for: l.link.bounds)?.string ?? ""
+                guard let to = l.link.destination ?? (l.link.action as? PDFActionGoTo)?.destination, let page = to.page else { wrong.append("\(n): goes nowhere"); continue }
+                // The step's own heading is just under the place the link goes to.
+                let number = pdf.index(for: page) + 1
+                let there = page.selection(for: CGRect(x: 0, y: to.point.y - 40, width: 800, height: 40))?.string ?? ""
+                let shown = row.components(separatedBy: .whitespacesAndNewlines).contains(String(number))
+                if !row.contains("Topic\(n)z") || !there.contains("Topic\(n)z") || !shown { wrong.append("\(n): row \"\(row)\", page \(number), there \"\(there)\"") }
+            }
+            check("\(name) links and page numbers go to the right steps", wrong.isEmpty)
+            wrong.prefix(4).forEach { print("  ", $0) }
+            check("\(name) footer total", pdf.page(at: pdf.pageCount - 1)?.string?.contains("Page \(pdf.pageCount) of \(pdf.pageCount)") == true)
+        }
+        doc.guide.steps = []
+        check("no contents without steps", !Exporter.html(doc).contains("<nav"))
+        print(ok ? "OK" : "FAILED")
+        if !ok { exit(1) }
+    }
+
     /// Times 60 frames of dragging an arrow over a 5K screenshot: the old way (everything
     /// redrawn from the full-resolution image) and the new way (cached base layer).
     static func dragBenchmark() {

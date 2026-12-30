@@ -99,11 +99,18 @@ enum AccessibilityCheck {
         await pause(0.3)
         UserDefaults.standard.set(savedSettings, forKey: HeaderFooter.key)
 
-        ExportPreview.show(.html, editor: editor)
-        await pause(2)
-        if let w = NSApp.windows.first(where: { $0.isVisible && $0.title.contains("Preview") }) {
-            dump(w, "Export preview")
+        for format in [ExportFormat.html, .pdf] {
+            ExportPreview.show(format, editor: editor)
+            await pause(2)
+            guard let w = NSApp.windows.first(where: { $0.isVisible && $0.title.contains("Preview") }) else { print("FAILED: no preview"); continue }
+            dump(w, "Export preview, \(format)")
+            // The checkbox belongs to the guide, so it has to change there too.
+            let before = editor.doc.guide.showsContents
+            let pressed = press("Table of contents", in: w)
+            await pause(0.7)
+            print(pressed && editor.doc.guide.showsContents != before ? "ok:" : "FAILED:", "Table of contents changes the guide")
             w.close()
+            await pause(0.3)
         }
         window.close()
     }
@@ -160,7 +167,7 @@ enum AccessibilityCheck {
             return o.responds(to: s) ? o.perform(s)?.takeUnretainedValue() : nil
         }
         let press = NSSelectorFromString("accessibilityPerformPress")
-        if get("accessibilityRole") as? String == "AXButton", o.responds(to: press),
+        if ["AXButton", "AXCheckBox"].contains(get("accessibilityRole") as? String), o.responds(to: press),
            [get("accessibilityLabel"), get("accessibilityTitle")].contains(where: { $0 as? String == label }) {
             _ = o.perform(press)
             return true

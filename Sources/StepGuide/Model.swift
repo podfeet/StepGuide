@@ -400,6 +400,14 @@ struct Guide: Codable, Equatable {
     var steps: [Step] = []
     var autoNumber = true
     var formatVersion = 1
+    /// Optional so that guides saved before this existed still open.
+    private var tableOfContents: Bool?
+
+    /// Whether PDF, HTML and Markdown exports start with a list of the steps.
+    var showsContents: Bool {
+        get { tableOfContents ?? false }
+        set { tableOfContents = newValue ? true : nil }
+    }
 
     /// "1", "2", "2.1"… for each numbered step.
     /// Where the text goes when every step with a picture agrees, or nil when they differ. Steps

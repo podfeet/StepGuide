@@ -82,7 +82,8 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
   Markdown folder; the whole guide copied to the clipboard, to paste into an email or a document;
   and the single annotated image (copy or save). Preview PDF and Preview HTML show the result before saving. Settings
   (also in the preview window): portrait or landscape PDF pages, and keeping each step's image on the
-  same page as its text. The preview also has a largest image width, for that export only. PDF headers and footers can show the guide title, page
+  same page as its text. The preview also has a largest image width, for that export only. PDF, HTML and
+  Markdown exports can start with a table of contents that links to each step; it's saved in the guide. PDF headers and footers can show the guide title, page
   number (1, Page 1, 1 of 5, Page 1 of 5), your own text and an icon, each left, center or right.
 
 - A welcome window at launch (until it's turned off) with a tour: bubbles that point out the
@@ -128,3 +129,9 @@ build/StepGuide.app/Contents/MacOS/StepGuide --header-footer-test icon/StepGuide
 ```
 
 Writes PDFs with different headers and footers and checks their page numbers.
+
+```bash
+build/StepGuide.app/Contents/MacOS/StepGuide --contents-test /tmp/out
+```
+
+Exports a long guide with a table of contents and checks that its links and page numbers go to the right steps.

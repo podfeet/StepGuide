@@ -24,6 +24,12 @@ At the top of the preview window:
 
 StepGuide remembers the first two for every guide, and they're also in [Settings](help:settings).
 
+## Table of contents
+
+For a long guide, turn on **Table of contents** in the preview window, or select **Overview** and turn on **Table of contents in exports** in the inspector. PDF, HTML and Markdown exports then start with a list of the steps. Click a step in the list to go to it. PDFs show each step's page number too.
+
+StepGuide saves this choice in the guide, so you can have a table of contents in one guide and not in another. Copy to Clipboard leaves it out, because links within an email often don't work.
+
 ## Headers and footers in PDFs
 
 In the PDF preview, click **Header & Footer…** and the pages update as you make changes. The same choices are in [Settings](help:settings). StepGuide remembers them for every guide.
