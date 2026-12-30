@@ -87,7 +87,7 @@ enum Tour: Int, CaseIterable {
     var text: String {
         switch self {
         case .capture:
-            "The camera, at the left end of the toolbar, takes a screenshot and adds it as a new step. From any other app, press \(HotKey.current.display) instead.\n\nmacOS asks for Screen Recording permission the first time."
+            "The camera takes a screenshot and adds it as a new step. Click the arrow beside it for more ways to capture, such as after a delay. From any other app, press \(HotKey.current.display) instead.\n\nmacOS asks for Screen Recording permission the first time."
         case .steps:
             "The sidebar on the left lists the guide's steps, numbered for you. Drag them to change the order.\n\nAbove the steps is the guide itself, here called “Practice Guide”. Click it to give your guide a title and description."
         case .tools:
@@ -97,7 +97,7 @@ enum Tour: Int, CaseIterable {
         case .inspector:
             "The panel on the right has the settings for whatever is selected: the step, a picture or an annotation. Select an arrow, for example, to change its color."
         case .export:
-            "At the right end of the toolbar. Preview your guide, then save it as a PDF, a web page or Markdown.\n\nThat's the tour. Play with this practice guide as much as you like, then choose File ▸ New to make your own."
+            "Preview your guide, then save it as a PDF, a web page or Markdown.\n\nThat's the tour. Play with this practice guide as much as you like, then choose File ▸ New to make your own."
         }
     }
 

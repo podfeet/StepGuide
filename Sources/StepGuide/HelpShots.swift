@@ -13,6 +13,7 @@ enum HelpShots {
     static func run(output: URL) async {
         out = output
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        NSApp.appearance = NSAppearance(named: .aqua)   // Light pictures, whatever the Mac is set to.
         NSApp.activate()
         await pause(1)
         if let welcome = NSApp.windows.first(where: { $0.isVisible && $0.identifier?.rawValue.hasPrefix(WelcomeView.windowID) == true }) {
