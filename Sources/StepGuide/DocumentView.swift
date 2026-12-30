@@ -88,24 +88,15 @@ struct DocumentView: View {
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .navigation) {
             Menu {
-                Button("Capture Area") { editor.capture(.area, intent: .newStep) }
-                Button("Capture Window") { editor.capture(.window, intent: .newStep) }
-                Button("Capture Full Screen") { editor.capture(.fullScreen, intent: .newStep) }
-                DelayedCaptureMenu(title: "Capture Full Screen After", editor: editor, intent: .newStep)
-                Divider()
-                Button("Replace Image") { editor.capture(.interactive, intent: .replaceImage) }
-                    .disabled(editor.currentStep == nil)
-                DelayedCaptureMenu(title: "Replace Image After", editor: editor, intent: .replaceImage)
-                    .disabled(editor.currentStep == nil)
-                Divider()
-                Button("New Step from Clipboard") { editor.pasteImage() }
-                Button("New Step from File…") { editor.importImageFiles() }
-                Button("New Step Without Image") { editor.addStep() }
+                CaptureMenuItems(editor: editor)
             } label: {
                 Label("Capture", systemImage: "camera")
             } primaryAction: {
                 editor.capture(.interactive, intent: .newStep)
             }
+            // The toolbar keeps the menu it first made, with Replace Image greyed out. A new identity
+            // makes it start over.
+            .id(editor.currentStep == nil)
             .accessibilityLabel("Capture")
             .tourStop(.capture, editor, edge: .bottom)
             .help("Capture a screenshot as a new step (\(HotKey.current.display)). Drag out an area, or press Space and click a window. Click the arrow beside it for more, such as replacing an image or waiting a few seconds.")
@@ -146,6 +137,7 @@ struct DocumentView: View {
                     Image(systemName: "square.and.arrow.up").accessibilityLabel("Export")
                 }
             }
+            .id(editor.currentStep == nil)   // For Copy Step Image, as with the Capture menu.
             .help("Export the guide")
             .tourStop(.export, editor, edge: .bottom)
 
@@ -154,6 +146,26 @@ struct DocumentView: View {
             }
             .help("Show or hide the inspector (⌥⌘I)")
         }
+    }
+}
+
+/// The menu beside the camera.
+struct CaptureMenuItems: View {
+    let editor: EditorState
+    var body: some View {
+        Button("Capture Area") { editor.capture(.area, intent: .newStep) }
+        Button("Capture Window") { editor.capture(.window, intent: .newStep) }
+        Button("Capture Full Screen") { editor.capture(.fullScreen, intent: .newStep) }
+        DelayedCaptureMenu(title: "Capture Full Screen After", editor: editor, intent: .newStep)
+        Divider()
+        Button("Replace Image") { editor.capture(.interactive, intent: .replaceImage) }
+            .disabled(editor.currentStep == nil)
+        DelayedCaptureMenu(title: "Replace Image After", editor: editor, intent: .replaceImage)
+            .disabled(editor.currentStep == nil)
+        Divider()
+        Button("New Step from Clipboard") { editor.pasteImage() }
+        Button("New Step from File…") { editor.importImageFiles() }
+        Button("New Step Without Image") { editor.addStep() }
     }
 }
 

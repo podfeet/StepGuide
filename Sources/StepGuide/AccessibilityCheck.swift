@@ -19,6 +19,7 @@ enum AccessibilityCheck {
 
         let (window, editor) = await sampleWindow()
         dump(window, "New guide, no steps")
+        let empty = captureMenu(window)
 
         editor.document.wrappedValue.guide.subject = "Sample guide"
         editor.addStep(title: "Text only")
@@ -37,6 +38,10 @@ enum AccessibilityCheck {
         editor.tool = .select
         await pause(2)
         dump(window, "Step with a picture")
+        let filled = captureMenu(window)
+        let replace = ["Replace Image", "Replace Image After 4 Seconds"]
+        print(replace.allSatisfy { empty[$0] == false && filled[$0] == true } && !filled.values.contains(false)
+              ? "ok:" : "FAILED:", "Replace Image can be chosen once there's a step")
 
         await tabCheck(window, editor, "text above the picture")
 
@@ -178,6 +183,28 @@ enum AccessibilityCheck {
             return true
         }
         return (get("accessibilityChildren") as? [Any] ?? []).contains { Self.press(label, in: $0, depth: depth + 1) }
+    }
+
+    /// Which items in the Capture menu can be chosen. (The Export menu is empty until it's opened.)
+    private static func captureMenu(_ window: NSWindow) -> [String: Bool] {
+        var enabled: [String: Bool] = [:]
+        func read(_ menu: NSMenu, _ parent: String = "") {
+            menu.delegate?.menuNeedsUpdate?(menu)
+            menu.delegate?.menuWillOpen?(menu)
+            menu.update()
+            for item in menu.items where !item.isSeparatorItem {
+                enabled[parent + item.title] = item.isEnabled
+                if let sub = item.submenu { read(sub, item.title + " ") }
+            }
+        }
+        func search(_ view: NSView) {
+            if let segments = view as? NSSegmentedControl {
+                for i in 0..<segments.segmentCount { if let menu = segments.menu(forSegment: i) { read(menu) } }
+            }
+            view.subviews.forEach(search)
+        }
+        for item in window.toolbar?.items ?? [] { if let v = item.view { search(v) } }
+        return enabled
     }
 
     private static func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
