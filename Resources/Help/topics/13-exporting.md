@@ -30,18 +30,26 @@ For a long guide, turn on **Table of contents** in the preview window, or select
 
 StepGuide saves this choice in the guide, so you can have a table of contents in one guide and not in another. Copy to Clipboard leaves it out, because links within an email often don't work.
 
-## Headers and footers in PDFs
+## Page design in PDFs
 
-In the PDF preview, click **Header & Footer…** and the pages update as you make changes. The same choices are in [Settings](help:settings). StepGuide remembers them for every guide.
+In the PDF preview, click **Page Design…** and the pages update as you make changes. The same choices are in [Settings](help:settings). StepGuide remembers them for every guide.
+
+### Title block
+
+- **Color** changes the block behind the guide's title. The title is white or black, whichever is easier to read on your color. **Reset** goes back to dark gray.
+- **Logo or icon**: choose any picture, such as your logo. StepGuide keeps its own copy, so you can move or delete the original.
+- **Show the logo beside the title** puts it in the title block.
+
+### Headers and footers
 
 For each of these, choose a place (left, center or right, in the header or the footer) or **Don't show**:
 
 - **Guide title**
 - **Page number**, as 1, Page 1, 1 of 5, or Page 1 of 5
 - **Your own text**, such as your name or website
-- **Icon**: choose any picture. StepGuide keeps its own copy, so you can move or delete the original.
+- **Logo**: the picture you chose under Title Block
 
-Things in the same place go side by side, with the icon first. Text that doesn't fit is cut short.
+Things in the same place go side by side, with the logo first. Text that doesn't fit is cut short.
 
 The first page already shows the guide's title in large type, so the header starts on page 2. Turn on **Show the header on the first page** to have it there too.
 

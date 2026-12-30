@@ -280,9 +280,7 @@ struct SettingsView: View {
             Section("Export") {
                 ExportSettingsControls()
             }
-            Section("PDF Header and Footer") {
-                HeaderFooterControls()
-            }
+            HeaderFooterControls(sectionPrefix: "PDF ")
             Section("Editor") {
                 Picker("Text size", selection: $fontSize) {
                     Text("Small").tag(13.0)

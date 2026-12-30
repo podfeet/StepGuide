@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What goes in the header and footer of PDF pages. Saved in the app's settings (like the other
+/// How PDF pages look: the title block, the header and the footer. Saved in the app's settings (like the other
 /// export options), so it's used for every guide until it's changed.
 struct HeaderFooter: Codable, Equatable {
     enum Position: String, Codable, CaseIterable {
@@ -43,6 +43,12 @@ struct HeaderFooter: Codable, Equatable {
     var icon = Position.none
     /// The first page has the guide's title banner, so the header normally starts on page 2.
     var headerOnFirstPage = false
+    /// The block behind the guide's title; nil for the usual dark gray.
+    var titleBlockColor: RGBA?
+    /// Shows the icon beside the title too.
+    var iconInTitleBlock = false
+
+    static let usualTitleBlockColor = RGBA(r: 0.25, g: 0.25, b: 0.25, a: 1)
 
     init() {}
 
@@ -57,6 +63,8 @@ struct HeaderFooter: Codable, Equatable {
         numberStyle = (try? c.decode(NumberStyle.self, forKey: .numberStyle)) ?? d.numberStyle
         icon = (try? c.decode(Position.self, forKey: .icon)) ?? d.icon
         headerOnFirstPage = (try? c.decode(Bool.self, forKey: .headerOnFirstPage)) ?? d.headerOnFirstPage
+        titleBlockColor = try? c.decode(RGBA.self, forKey: .titleBlockColor)
+        iconInTitleBlock = (try? c.decode(Bool.self, forKey: .iconInTitleBlock)) ?? d.iconInTitleBlock
     }
 
     // MARK: Saving
@@ -165,8 +173,11 @@ private extension NSAttributedString {
 struct HeaderFooterControls: View {
     @AppStorage(HeaderFooter.key) private var saved: Data?
     @AppStorage(HeaderFooter.iconKey) private var iconData: Data?
+    var sectionPrefix = ""
     @State private var text = ""
     @State private var pending: Task<Void, Never>?
+    @State private var color = HeaderFooter.usualTitleBlockColor.color
+    @State private var pendingColor: Task<Void, Never>?
 
     private var settings: HeaderFooter { HeaderFooter.decode(saved) }
 
@@ -190,6 +201,47 @@ struct HeaderFooterControls: View {
 
     var body: some View {
         Group {
+            Section(sectionPrefix + "Title Block") {
+                HStack {
+                    ColorPicker("Color", selection: $color, supportsOpacity: false)
+                        .accessibilityValue(RGBA(color).name)
+                        .onChange(of: color) { saveColorSoon() }
+                    if settings.titleBlockColor != nil {
+                        Button("Reset") { resetColor() }
+                            .accessibilityLabel("Reset title block color")
+                            .help("Go back to dark gray")
+                    }
+                }
+                iconPicture
+                Toggle("Show the logo beside the title", isOn: binding(\.iconInTitleBlock))
+                    .disabled(iconData == nil)
+            }
+            Section(sectionPrefix + "Header and Footer") { headerAndFooter }
+        }
+        .onAppear {
+            text = settings.customText
+            color = (settings.titleBlockColor ?? HeaderFooter.usualTitleBlockColor).color
+        }
+        .onDisappear { saveText(); saveColor() }
+    }
+
+    private var iconPicture: some View {
+        LabeledContent("Logo or icon") {
+            HStack {
+                if let iconData, let image = NSImage(data: iconData) {
+                    Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: 90, maxHeight: 24)
+                        .accessibilityLabel("Your logo")
+                }
+                Button(iconData == nil ? "Choose…" : "Change…") { chooseIcon() }
+                    .accessibilityLabel(iconData == nil ? "Choose logo" : "Change logo")
+                if iconData != nil {
+                    Button("Remove") { iconData = nil }.accessibilityLabel("Remove logo")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var headerAndFooter: some View {
             positionPicker("Guide title", \.title)
 
             positionPicker("Page number", \.number)
@@ -206,28 +258,32 @@ struct HeaderFooterControls: View {
                     .onSubmit { saveText() }
             }
 
-            positionPicker("Icon", \.icon)
-            if settings.icon != .none {
-                LabeledContent("Icon picture") {
-                    HStack {
-                        if let iconData, let image = NSImage(data: iconData) {
-                            Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: 90, maxHeight: 24)
-                                .accessibilityLabel("Your icon")
-                        }
-                        Button(iconData == nil ? "Choose…" : "Change…") { chooseIcon() }
-                            .accessibilityLabel(iconData == nil ? "Choose icon" : "Change icon")
-                        if iconData != nil {
-                            Button("Remove") { iconData = nil }.accessibilityLabel("Remove icon")
-                        }
-                    }
-                }
-            }
+            positionPicker("Logo", \.icon)
+                .disabled(iconData == nil)
 
             Toggle("Show the header on the first page", isOn: binding(\.headerOnFirstPage))
                 .help("The first page has the guide's title in large type, so the header normally starts on page 2.")
+    }
+
+    /// Saved a moment after the color stops changing, for the same reason as the text.
+    private func saveColorSoon() {
+        pendingColor?.cancel()
+        pendingColor = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { saveColor() }
         }
-        .onAppear { text = settings.customText }
-        .onDisappear { saveText() }
+    }
+
+    private func saveColor() {
+        pendingColor?.cancel()
+        let new = RGBA(color)
+        if new.hex != (settings.titleBlockColor ?? HeaderFooter.usualTitleBlockColor).hex { binding(\.titleBlockColor).wrappedValue = new }
+    }
+
+    private func resetColor() {
+        pendingColor?.cancel()
+        binding(\.titleBlockColor).wrappedValue = nil
+        color = HeaderFooter.usualTitleBlockColor.color
     }
 
     /// Saved a moment after typing stops, so the preview isn't redrawn for every letter.
@@ -247,8 +303,12 @@ struct HeaderFooterControls: View {
     private func chooseIcon() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image, .pdf]
-        panel.message = "Choose a picture for the header or footer of PDF pages."
+        panel.message = "Choose a picture for PDF pages, such as your logo."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        if let png = HeaderFooter.iconPNG(from: url) { iconData = png } else { NSSound.beep() }
+        if let png = HeaderFooter.iconPNG(from: url) {
+            iconData = png
+            // A new picture should show up somewhere.
+            if settings.icon == .none { binding(\.iconInTitleBlock).wrappedValue = true }
+        } else { NSSound.beep() }
     }
 }

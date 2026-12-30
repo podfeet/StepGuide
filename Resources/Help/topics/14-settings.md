@@ -20,9 +20,13 @@ Choose **StepGuide ▸ Settings…** (⌘,).
 
 Page orientation and keeping steps together, for PDFs. The largest image width is in the preview window instead, so you can choose it for each export. See [Exporting](help:exporting).
 
+## PDF Title Block
+
+The color behind the guide's title on PDFs, and your logo. See [Exporting](help:exporting).
+
 ## PDF Header and Footer
 
-The title, page number, text and icon at the top and bottom of PDF pages. See [Exporting](help:exporting).
+The title, page number, text and logo at the top and bottom of PDF pages. See [Exporting](help:exporting).
 
 ## Editor
 

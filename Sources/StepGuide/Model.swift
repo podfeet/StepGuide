@@ -27,6 +27,12 @@ struct RGBA: Codable, Hashable {
     var color: Color { Color(.sRGB, red: r, green: g, blue: b, opacity: a) }
     var cgColor: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: a) }
     var nsColor: NSColor { NSColor(srgbRed: r, green: g, blue: b, alpha: a) }
+    /// White or black, whichever is easier to read on this color (by the web's contrast formula).
+    var readableText: RGBA {
+        func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+        return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05 ? .white : .black
+    }
     var hex: String { String(format: "#%02X%02X%02X", Int(r * 255), Int(g * 255), Int(b * 255)) }
 
     /// A plain-language color name, so VoiceOver users hear "red" rather than a number.
@@ -402,6 +408,7 @@ struct Guide: Codable, Equatable {
     var formatVersion = 1
     /// Optional so that guides saved before this existed still open.
     private var tableOfContents: Bool?
+
 
     /// Whether PDF, HTML and Markdown exports start with a list of the steps.
     var showsContents: Bool {

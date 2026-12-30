@@ -236,7 +236,7 @@ enum Exporter {
         /// Largest width an image is shown at, in points (72 per inch); 0 for the page width.
         var maxImageWidth: CGFloat = 0
         var headerFooter = HeaderFooter()
-        /// The header or footer's icon, as PNG.
+        /// The logo for the title block, header or footer, as PNG.
         var icon: Data?
 
         nonisolated static var current: PDFOptions {
@@ -275,7 +275,9 @@ enum Exporter {
                                   [kCGPDFContextTitle: guide.subject, kCGPDFContextCreator: "StepGuide"] as CFDictionary)
         else { return (Data(), 0, [:]) }
 
-        let icon = options.headerFooter.icon == .none || countOnly ? nil : options.icon.flatMap(ImageStore.decode)
+        let design = options.headerFooter
+        // Needed while counting pages too: a logo can make the title block taller.
+        let icon = design.icon == .none && !design.iconInTitleBlock ? nil : options.icon.flatMap(ImageStore.decode)
         let titleText = guide.subject.isEmpty ? "Guide" : guide.subject
         var y: CGFloat = 0
         var pageNumber = 0
@@ -375,14 +377,28 @@ enum Exporter {
 
         // Title banner.
         beginPage()
+        let titleColor = (design.titleBlockColor ?? HeaderFooter.usualTitleBlockColor).readableText.nsColor
         let titleAttr = NSAttributedString(string: titleText, attributes: [
-            .font: NSFont.systemFont(ofSize: 24, weight: .bold), .foregroundColor: NSColor.white,
+            .font: NSFont.systemFont(ofSize: 24, weight: .bold), .foregroundColor: titleColor,
         ])
-        let th = height(titleAttr, contentWidth - 32)
-        ctx.setFillColor(CGColor(gray: 0.25, alpha: 1))
+        var logo = CGSize.zero
+        if design.iconInTitleBlock, let icon {
+            let k = min(48 / CGFloat(icon.height), 140 / CGFloat(icon.width))
+            logo = CGSize(width: CGFloat(icon.width) * k, height: CGFloat(icon.height) * k)
+        }
+        let titleX = logo.width > 0 ? logo.width + 14 : 0
+        let titleHeight = height(titleAttr, contentWidth - 32 - titleX)
+        let th = max(titleHeight, logo.height)
+        ctx.setFillColor(design.titleBlockColor?.cgColor ?? CGColor(gray: 0.25, alpha: 1))
         ctx.addPath(CGPath(roundedRect: CGRect(x: margin, y: y, width: contentWidth, height: th + 32), cornerWidth: 6, cornerHeight: 6, transform: nil))
         ctx.fillPath()
-        draw(titleAttr, at: CGPoint(x: margin + 16, y: y + 16), width: contentWidth - 32)
+        if logo.width > 0, let icon, !countOnly {
+            ctx.saveGState()
+            ctx.interpolationQuality = .high
+            CanvasRenderer.drawImage(icon, in: CGRect(origin: CGPoint(x: margin + 16, y: y + 16 + (th - logo.height) / 2), size: logo), ctx: ctx)
+            ctx.restoreGState()
+        }
+        draw(titleAttr, at: CGPoint(x: margin + 16 + titleX, y: y + 16 + (th - titleHeight) / 2), width: contentWidth - 32 - titleX)
         y += th + 48
         if !guide.summary.isEmpty { markdown(guide.summary, indent: 0); y += 8 }
 

@@ -49,10 +49,10 @@ struct ExportPreviewView: View {
 
     @ViewBuilder private var headerFooterButton: some View {
         if format == .pdf {
-            Button("Header & Footer…") { showHeaderFooter.toggle() }
-                .help("Choose what's at the top and bottom of each page: title, page number, your own text and an icon")
+            Button("Page Design…") { showHeaderFooter.toggle() }
+                .help("Choose the title block's color, your logo, and what's at the top and bottom of each page")
                 .popover(isPresented: $showHeaderFooter, arrowEdge: .bottom) {
-                    Form { Section("Header and Footer") { HeaderFooterControls() } }
+                    Form { HeaderFooterControls() }
                         .formStyle(.grouped)
                         .frame(width: 400)
                         .fixedSize(horizontal: false, vertical: true)
@@ -65,13 +65,17 @@ struct ExportPreviewView: View {
     }
 
     /// Saved in the guide, like step numbering, so it's changed there as well as in the preview.
-    private var contentsToggle: some View {
-        Toggle("Table of contents", isOn: Binding(get: { snapshot.guide.showsContents }, set: {
-            snapshot.guide.showsContents = $0
-            editor.document.wrappedValue.guide.showsContents = $0
+    private func guideToggle(_ label: String, _ option: WritableKeyPath<Guide, Bool>, help: String) -> some View {
+        Toggle(label, isOn: Binding(get: { snapshot.guide[keyPath: option] }, set: {
+            snapshot.guide[keyPath: option] = $0
+            editor.document.wrappedValue.guide[keyPath: option] = $0
         }))
         .fixedSize()
-        .help("Start with a list of links to the steps. Saved with this guide.")
+        .help(help + " Saved with this guide.")
+    }
+
+    private var contentsToggle: some View {
+        guideToggle("Table of contents", \.showsContents, help: "Start with a list of links to the steps.")
     }
 
     @ViewBuilder private var saveButtons: some View {
