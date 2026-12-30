@@ -18,21 +18,23 @@ The screenshot becomes a new step after the one you're on, titled after the wind
 
 ## Other ways to add a step
 
-The **Capture** button at the left of the toolbar captures like ⌘⇧4. Click and hold it for more:
+The **Capture** button at the left of the toolbar captures like ⌘⇧4. Click the arrow beside it for more:
 
 - **Capture Area** and **Capture Window** start in that mode.
 - **Capture Full Screen** (⌘⇧9) takes the whole screen.
+- **Capture Full Screen After** waits 2 to 8 seconds first.
+- **Replace Image** and **Replace Image After** put a new screenshot in place of the step's image.
 - **New Step from Clipboard** (⌘⇧V) uses a picture you copied.
 - **New Step from File…** opens a picture.
 - **New Step Without Image** adds a step with text only.
 
 ## Capture menus and other things that disappear
 
-Open menus close as soon as you press a shortcut. To capture one, choose a **delay** from the menu next to the Capture button (2 to 8 seconds), click Capture, then open the menu. StepGuide counts down aloud and takes the whole screen, so the menu stays in the picture. Crop it afterwards with the Crop tool (C).
+Open menus close as soon as you press a shortcut. To capture one, click the arrow beside the **Capture** button, choose **Capture Full Screen After** and a number of seconds, then open the menu. StepGuide counts down aloud and takes the whole screen, so the menu stays in the picture. Crop it afterwards with the Crop tool (C).
 
 ## Replace or add an image
 
-- **Replace Image** (the camera button with arrows) captures a new screenshot in place of the step's image. Annotations stay where they were.
+- **Replace Image** (in the menu beside the Capture button) captures a new screenshot in place of the step's image. Annotations stay where they were.
 - **Add Image** under the screenshot adds another picture to the same step. See [Working With Images](help:images).
 
 The first capture needs Screen Recording permission. See [Screen Recording Permission](help:permission).

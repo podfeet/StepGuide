@@ -91,6 +91,12 @@ struct DocumentView: View {
                 Button("Capture Area") { editor.capture(.area, intent: .newStep) }
                 Button("Capture Window") { editor.capture(.window, intent: .newStep) }
                 Button("Capture Full Screen") { editor.capture(.fullScreen, intent: .newStep) }
+                DelayedCaptureMenu(title: "Capture Full Screen After", editor: editor, intent: .newStep)
+                Divider()
+                Button("Replace Image") { editor.capture(.interactive, intent: .replaceImage) }
+                    .disabled(editor.currentStep == nil)
+                DelayedCaptureMenu(title: "Replace Image After", editor: editor, intent: .replaceImage)
+                    .disabled(editor.currentStep == nil)
                 Divider()
                 Button("New Step from Clipboard") { editor.pasteImage() }
                 Button("New Step from File…") { editor.importImageFiles() }
@@ -102,24 +108,7 @@ struct DocumentView: View {
             }
             .accessibilityLabel("Capture")
             .tourStop(.capture, editor, edge: .bottom)
-            .help("Capture a screenshot as a new step (\(HotKey.current.display)). Drag out an area, or press Space and click a window. Click and hold for more options.")
-
-            Picker(selection: $editor.captureDelay) {
-                ForEach([0, 2, 4, 6, 8], id: \.self) { s in
-                    Text(s == 0 ? "No delay" : "\(s) seconds").tag(s)
-                }
-            } label: {
-                Label("Delay", systemImage: editor.captureDelay == 0 ? "timer" : "timer.circle.fill")
-            }
-            .pickerStyle(.menu)
-            .help("Capture delay. Delayed captures take the whole screen so open menus stay visible; crop afterwards.")
-            .accessibilityLabel("Capture delay")
-
-            Button { editor.capture(.interactive, intent: .replaceImage) } label: {
-                Label("Replace Image", systemImage: "arrow.triangle.2.circlepath.camera")
-            }
-            .help("Replace this step's image with a new capture")
-            .disabled(editor.currentStep == nil)
+            .help("Capture a screenshot as a new step (\(HotKey.current.display)). Drag out an area, or press Space and click a window. Click the arrow beside it for more, such as replacing an image or waiting a few seconds.")
         }
 
         // The Overview has no image to annotate, so the annotation tools show only on steps.
@@ -164,6 +153,21 @@ struct DocumentView: View {
                 Label("Inspector", systemImage: "sidebar.right")
             }
             .help("Show or hide the inspector (⌥⌘I)")
+        }
+    }
+}
+
+/// Takes one picture of the whole screen after a countdown, so there's time to open a menu.
+struct DelayedCaptureMenu: View {
+    let title: String
+    let editor: EditorState?
+    let intent: CaptureIntent
+
+    var body: some View {
+        Menu(title) {
+            ForEach([2, 4, 6, 8], id: \.self) { seconds in
+                Button("\(seconds) Seconds") { editor?.capture(.fullScreen, intent: intent, delay: seconds) }
+            }
         }
     }
 }

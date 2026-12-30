@@ -61,7 +61,7 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
 - Capture: ⌘⇧4 from any app adds a step, titled after the captured window. Like macOS's own ⌘⇧4
   it starts by dragging out an area, and Space switches to clicking a window (Settings can make
   window the starting mode). The shortcut can be changed in Settings; using
-  ⌘⇧4 means turning off macOS's own ⌘⇧4 in Keyboard Shortcuts ▸ Screenshots. A 0–8 second delay
+  ⌘⇧4 means turning off macOS's own ⌘⇧4 in Keyboard Shortcuts ▸ Screenshots. A 2–8 second delay
   with a spoken countdown takes the whole screen so open menus stay visible; crop afterwards.
   StepGuide's windows stay out of every capture. Replace image, add image to a step, paste, or
   open a file.

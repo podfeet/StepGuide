@@ -153,6 +153,8 @@ struct AppCommands: Commands {
             Button("Capture Full Screen") { editor?.capture(.fullScreen, intent: .newStep) }
                 .keyboardShortcut("9", modifiers: [.command, .shift])
                 .disabled(editor == nil)
+            DelayedCaptureMenu(title: "Capture Full Screen After", editor: editor, intent: .newStep)
+                .disabled(editor == nil)
             Button("New Step from Clipboard") { editor?.pasteImage() }
                 .keyboardShortcut("v", modifiers: [.command, .shift])
                 .disabled(editor == nil)

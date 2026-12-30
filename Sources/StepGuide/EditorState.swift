@@ -54,7 +54,6 @@ final class EditorState {
     var showInspector = true
     var sidebar = NavigationSplitViewVisibility.automatic
     var showPreview = false
-    var captureDelay = 0
     var showPlaceAtText = false
     /// The stop of the tour being shown, if any.
     var tour: Tour?
@@ -237,11 +236,10 @@ final class EditorState {
         }
     }
 
-    func capture(_ mode: CaptureMode, intent: CaptureIntent, useDelay: Bool = true) {
+    func capture(_ mode: CaptureMode, intent: CaptureIntent, delay: Int = 0) {
         let router = CaptureRouter.shared
         guard !router.isCapturing else { return }
         router.isCapturing = true
-        let delay = useDelay ? captureDelay : 0
         Task {
             let shot = await CaptureService.capture(mode: mode, delay: delay)
             router.isCapturing = false

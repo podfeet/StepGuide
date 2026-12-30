@@ -413,6 +413,6 @@ final class CaptureRouter {
             NSSound.beep()
             return
         }
-        editor.capture(.interactive, intent: .newStep, useDelay: false)
+        editor.capture(.interactive, intent: .newStep)
     }
 }
