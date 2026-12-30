@@ -32,6 +32,12 @@ struct StepGuideApp: App {
             }
             exit(0)
         }
+        if let i = args.firstIndex(of: "--page-design-test"), args.count > i + 2 {
+            MainActor.assumeIsolated {
+                RenderTest.pageDesignTest(icon: URL(fileURLWithPath: args[i + 1]), output: URL(fileURLWithPath: args[i + 2]))
+            }
+            exit(0)
+        }
         if let i = args.firstIndex(of: "--contents-test"), args.count > i + 1 {
             MainActor.assumeIsolated { RenderTest.contentsTest(output: URL(fileURLWithPath: args[i + 1])) }
             exit(0)

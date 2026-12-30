@@ -259,6 +259,36 @@ enum Exporter {
         return layoutPDF(doc, options: options, totalPages: first.pages, stepPages: first.stepPages, countOnly: false).data
     }
 
+    /// Writes DRAFT from corner to corner, over the pictures, faint enough to read through.
+    private static func drawDraft(on page: CGRect, ctx: CGContext) {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "DRAFT", attributes: [
+            .font: NSFont.systemFont(ofSize: 100, weight: .heavy), .kern: 6]))
+        let word = CGMutablePath()
+        for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+            let font = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont
+            let n = CTRunGetGlyphCount(run)
+            var glyphs = [CGGlyph](repeating: 0, count: n), spots = [CGPoint](repeating: .zero, count: n)
+            CTRunGetGlyphs(run, CFRange(), &glyphs)
+            CTRunGetPositions(run, CFRange(), &spots)
+            for (glyph, spot) in zip(glyphs, spots) {
+                if let shape = CTFontCreatePathForGlyph(font, glyph, nil) { word.addPath(shape, transform: CGAffineTransform(translationX: spot.x, y: spot.y)) }
+            }
+        }
+        let box = word.boundingBoxOfPath
+        ctx.saveGState()
+        // The page is set up to measure down from the top; letters are drawn upward.
+        ctx.translateBy(x: page.midX, y: page.midY)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.rotate(by: atan2(page.height, page.width))
+        let k = hypot(page.width, page.height) * 0.6 / box.width
+        ctx.scaleBy(x: k, y: k)
+        ctx.translateBy(x: -box.midX, y: -box.midY)
+        ctx.addPath(word)
+        ctx.setFillColor(CGColor(gray: 0.5, alpha: 0.22))
+        ctx.fillPath()
+        ctx.restoreGState()
+    }
+
     private static func layoutPDF(_ doc: GuideDocument, options: PDFOptions, totalPages: Int, stepPages: [UUID: Int] = [:],
                                   countOnly: Bool) -> (data: Data, pages: Int, stepPages: [UUID: Int]) {
         let guide = doc.guide
@@ -304,6 +334,7 @@ enum Exporter {
                                       pageNumber: pageNumber, total: totalPages, icon: icon, ctx: ctx)
         }
         func endPage() {
+            if guide.isDraft, !countOnly { drawDraft(on: page, ctx: ctx) }
             drawBand(HeaderFooter.Position.footer, midY: page.height - 30)
             ctx.restoreGState()
             ctx.endPDFPage()
@@ -378,9 +409,15 @@ enum Exporter {
         // Title banner.
         beginPage()
         let titleColor = (design.titleBlockColor ?? HeaderFooter.usualTitleBlockColor).readableText.nsColor
-        let titleAttr = NSAttributedString(string: titleText, attributes: [
+        let titleAttr = NSMutableAttributedString(string: titleText, attributes: [
             .font: NSFont.systemFont(ofSize: 24, weight: .bold), .foregroundColor: titleColor,
         ])
+        if guide.isDraft {
+            // The DRAFT across the pages is a shape, so that screen readers don't meet it on every
+            // page. This is the one they read.
+            titleAttr.insert(NSAttributedString(string: "DRAFT\n", attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .bold), .foregroundColor: titleColor, .kern: 1.5]), at: 0)
+        }
         var logo = CGSize.zero
         if design.iconInTitleBlock, let icon {
             let k = min(48 / CGFloat(icon.height), 140 / CGFloat(icon.width))

@@ -83,8 +83,9 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
   and the single annotated image (copy or save). Preview PDF and Preview HTML show the result before saving. Settings
   (also in the preview window): portrait or landscape PDF pages, and keeping each step's image on the
   same page as its text. The preview also has a largest image width, for that export only. PDF, HTML and
-  Markdown exports can start with a table of contents that links to each step; it's saved in the guide. PDFs can have
-  your own color and logo in their title block. PDF headers and footers can show the guide title, page
+  Markdown exports can start with a table of contents that links to each step; it's saved in the guide. PDFs can be
+  marked as a draft (a faint DRAFT across every page, also saved in the guide), and their title block can have
+  your own color and logo. PDF headers and footers can show the guide title, page
   number (1, Page 1, 1 of 5, Page 1 of 5), your own text and the logo, each left, center or right.
 
 - A welcome window at launch (until it's turned off) with a tour: bubbles that point out the
@@ -136,3 +137,9 @@ build/StepGuide.app/Contents/MacOS/StepGuide --contents-test /tmp/out
 ```
 
 Exports a long guide with a table of contents and checks that its links and page numbers go to the right steps.
+
+```bash
+build/StepGuide.app/Contents/MacOS/StepGuide --page-design-test icon/StepGuide-G-macos.png /tmp/out
+```
+
+Checks the title block's color and logo, and the DRAFT mark.

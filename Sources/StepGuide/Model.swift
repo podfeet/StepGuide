@@ -409,6 +409,13 @@ struct Guide: Codable, Equatable {
     /// Optional so that guides saved before this existed still open.
     private var tableOfContents: Bool?
 
+    private var draft: Bool?
+
+    /// Whether PDFs have DRAFT across every page.
+    var isDraft: Bool {
+        get { draft ?? false }
+        set { draft = newValue ? true : nil }
+    }
 
     /// Whether PDF, HTML and Markdown exports start with a list of the steps.
     var showsContents: Bool {

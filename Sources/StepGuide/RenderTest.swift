@@ -291,6 +291,95 @@ enum RenderTest {
         print(ok ? "OK" : "FAILED")
     }
 
+    /// Checks the title block's color and logo, and the DRAFT mark.
+    static func pageDesignTest(icon: URL, output: URL) {
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        var doc = GuideDocument()
+        doc.guide.subject = "A guide with a title long enough to go onto a second line"
+        doc.guide.summary = "What this guide is for."
+        for n in 1...8 {
+            var s = Step(); s.title = "Step number \(n)"
+            s.text = String(repeating: "Some instructions for this step. ", count: 30)
+            if n % 3 == 1, let png = HeaderFooter.iconPNG(from: icon) {
+                doc.images["picture"] = png
+                s.canvas.images = [PlacedImage(imageID: "picture", frame: CGRect(x: 0, y: 0, width: 300, height: 300))]
+                s.canvas.size = CGSize(width: 300, height: 300)
+            }
+            doc.guide.steps.append(s)
+        }
+        let logo = HeaderFooter.iconPNG(from: icon)
+        func make(_ name: String, _ design: HeaderFooter, landscape: Bool = false) -> PDFDocument? {
+            let data = Exporter.pdf(doc, options: .init(landscape: landscape, headerFooter: design, icon: logo))
+            try? data.write(to: output.appendingPathComponent(name + ".pdf"))
+            return PDFDocument(data: data)
+        }
+        /// The color of a page at a point measured from its top left.
+        func color(_ pdf: PDFDocument?, _ page: Int, _ x: CGFloat, _ y: CGFloat) -> RGBA {
+            guard let p = pdf?.page(at: page) else { return .clear }
+            let size = p.bounds(for: .mediaBox).size
+            // One pixel, with the page moved so that the point lands on it.
+            var pixel = [UInt8](repeating: 0, count: 4)
+            guard let ctx = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return .clear }
+            ctx.setFillColor(.white)
+            ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            ctx.translateBy(x: -x, y: -(size.height - y))
+            p.draw(with: .mediaBox, to: ctx)
+            ctx.flush()
+            return RGBA(r: Double(pixel[0]) / 255, g: Double(pixel[1]) / 255, b: Double(pixel[2]) / 255, a: 1)
+        }
+        func near(_ a: RGBA, _ b: RGBA) -> Bool { abs(a.r - b.r) < 0.06 && abs(a.g - b.g) < 0.06 && abs(a.b - b.b) < 0.06 }
+        func drafts(_ pdf: PDFDocument?) -> Int { (pdf?.string ?? "").components(separatedBy: "DRAFT").count - 1 }
+
+        let plain = make("plain", HeaderFooter())
+        let usual = color(plain, 0, 550, 60)
+        check("usual title block is dark gray", usual.r < 0.4 && usual.r > 0.15 && near(usual, RGBA(r: usual.r, g: usual.r, b: usual.r, a: 1)))
+        check("no DRAFT to begin with", drafts(plain) == 0 && near(color(plain, 1, 306, 780), .white))
+        var design = HeaderFooter()
+        for (name, c) in [("blue", RGBA(r: 0, g: 0.3, b: 0.6, a: 1)), ("yellow", RGBA(r: 1, g: 0.85, b: 0.2, a: 1))] {
+            design.titleBlockColor = c
+            check("\(name) title block", near(color(make(name, design), 0, 550, 60), c))
+        }
+        check("white text on dark colors, black on light ones", RGBA(r: 0, g: 0.3, b: 0.6, a: 1).readableText == .white
+              && RGBA(r: 1, g: 0.85, b: 0.2, a: 1).readableText == .black && HeaderFooter.usualTitleBlockColor.readableText == .white
+              && RGBA.white.readableText == .black && RGBA.black.readableText == .white)
+        check("settings survive saving", HeaderFooter.decode(design.encoded) == design)
+        check("settings from 0.7 still open", HeaderFooter.decode(Data("{\"number\":\"footerLeft\",\"icon\":\"headerLeft\"}".utf8)).titleBlockColor == nil)
+
+        design.titleBlockColor = RGBA(r: 0, g: 0.3, b: 0.6, a: 1)
+        design.iconInTitleBlock = true
+        design.numberStyle = .pageOfTotal
+        doc.guide.showsContents = true
+        doc.guide.isDraft = true
+        check("draft survives saving", (try? JSONEncoder().encode(doc.guide)).flatMap { try? JSONDecoder().decode(Guide.self, from: $0) }?.isDraft == true)
+        for landscape in [false, true] {
+            let name = landscape ? "landscape" : "portrait"
+            let pdf = make("draft-" + name, design, landscape: landscape)
+            let pages = pdf?.pageCount ?? 0
+            check("\(name): logo beside the title", !near(color(pdf, 0, 54 + 16 + 24, 54 + 16 + 34), design.titleBlockColor!))
+            check("\(name): DRAFT is read once in \(pages) pages", drafts(pdf) == 1)
+            check("\(name): page total is right", pages > 1 && pdf?.page(at: pages - 1)?.string?.contains("Page \(pages) of \(pages)") == true)
+            // The same guide without the mark differs in the middle of each page.
+            doc.guide.isDraft = false
+            let clean = make("clean-" + name, design, landscape: landscape)
+            doc.guide.isDraft = true
+            func marked(_ page: Int) -> Bool {
+                guard let a = pdf?.page(at: page), let b = clean?.page(at: page) else { return false }
+                let size = a.bounds(for: .mediaBox).size
+                return (0..<40).contains { i in
+                    let x = size.width * (0.25 + 0.0125 * CGFloat(i)), y = size.height * (0.75 - 0.0125 * CGFloat(i))
+                    return !near(color(pdf, page, x, y), color(clean, page, x, y)) && b.string != nil
+                }
+            }
+            check("\(name): DRAFT is on the first and last pages", marked(0) && marked(pages - 1))
+        }
+        print(ok ? "OK" : "FAILED")
+        if !ok { exit(1) }
+    }
+
     /// Checks that the table of contents lists every step, with links and page numbers that go to it.
     static func contentsTest(output: URL) {
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)

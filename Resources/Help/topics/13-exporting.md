@@ -30,6 +30,10 @@ For a long guide, turn on **Table of contents** in the preview window, or select
 
 StepGuide saves this choice in the guide, so you can have a table of contents in one guide and not in another. Copy to Clipboard leaves it out, because links within an email often don't work.
 
+## Drafts
+
+To show that a guide isn't finished, turn on **Mark as draft** in the PDF preview, or select **Overview** and turn on **Mark PDFs as a draft** in the inspector. PDFs then have a large, faint DRAFT across every page, and the word DRAFT above the title, where VoiceOver reads it. StepGuide saves this choice in the guide. Web pages, Markdown and Copy to Clipboard don't show it.
+
 ## Page design in PDFs
 
 In the PDF preview, click **Page Design…** and the pages update as you make changes. The same choices are in [Settings](help:settings). StepGuide remembers them for every guide.

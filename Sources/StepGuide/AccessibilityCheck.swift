@@ -109,6 +109,11 @@ enum AccessibilityCheck {
             let pressed = press("Table of contents", in: w)
             await pause(0.7)
             print(pressed && editor.doc.guide.showsContents != before ? "ok:" : "FAILED:", "Table of contents changes the guide")
+            if format == .pdf {
+                let marked = press("Mark as draft", in: w)
+                await pause(0.7)
+                print(marked && editor.doc.guide.isDraft ? "ok:" : "FAILED:", "Mark as draft changes the guide")
+            }
             w.close()
             await pause(0.3)
         }

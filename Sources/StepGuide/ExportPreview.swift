@@ -78,6 +78,10 @@ struct ExportPreviewView: View {
         guideToggle("Table of contents", \.showsContents, help: "Start with a list of links to the steps.")
     }
 
+    @ViewBuilder private var draftToggle: some View {
+        if format == .pdf { guideToggle("Mark as draft", \.isDraft, help: "Put a large, faint DRAFT across every page.") }
+    }
+
     @ViewBuilder private var saveButtons: some View {
         Button("Refresh") { snapshot = editor.doc }
             .help("Show changes made to the guide since this preview opened")
@@ -101,14 +105,14 @@ struct ExportPreviewView: View {
             // easy to notice.
             let width = MaxImageWidthSlider(maxImageWidth: $maxImageWidth)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 20) { contentsToggle; ExportSettingsControls(format: format); width; headerFooterButton; Spacer(minLength: 0); HStack { saveButtons } }
+                HStack(spacing: 20) { contentsToggle; draftToggle; ExportSettingsControls(format: format); width; headerFooterButton; Spacer(minLength: 0); HStack { saveButtons } }
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 20) { contentsToggle; ExportSettingsControls(format: format); if format != .pdf { width } }
+                    HStack(spacing: 20) { contentsToggle; draftToggle; ExportSettingsControls(format: format); if format != .pdf { width } }
                     HStack(spacing: 20) { if format == .pdf { width }; headerFooterButton; Spacer(minLength: 0); HStack { saveButtons } }
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 14) { contentsToggle; ExportSettingsControls(format: format) }
-                    width
+                    HStack { width; draftToggle }
                     HStack { headerFooterButton; Spacer(minLength: 0); saveButtons }
                 }
             }
