@@ -9,7 +9,11 @@ BIN="$(swift build -c "$CONFIG" --show-bin-path)/StepGuide"
 APP=build/StepGuide.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/StepGuide"
+# The Swift package build records macOS 15 as the version the app was made with, so macOS would give
+# it the older, flat design. Record the real one. (The app still opens on macOS 15.)
+MIN="$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' Resources/Info.plist)"
+xcrun vtool -set-build-version macos "$MIN" "$(xcrun --sdk macosx --show-sdk-version)" -replace \
+  -output "$APP/Contents/MacOS/StepGuide" "$BIN" 2>/dev/null
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/StepGuide.icns "$APP/Contents/Resources/StepGuide.icns"
 cp -R Resources/Help "$APP/Contents/Resources/Help"

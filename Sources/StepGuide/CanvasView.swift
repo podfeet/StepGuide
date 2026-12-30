@@ -11,10 +11,14 @@ final class TabAnchor {
     func leave(backwards: Bool) {
         guard let window = view.window else { return }
         guard backwards else { window.selectKeyView(following: view); return }
+        let canvas = window.firstResponder
         window.selectKeyView(preceding: view)
-        // The canvas itself can be the stop just before this view; go on to the one before it.
-        let here = view.convert(view.bounds, to: nil).insetBy(dx: -4, dy: -4)
-        if let stop = window.firstResponder as? NSView, here.contains(stop.convert(stop.bounds, to: nil)) {
+        // The canvas itself can be the stop just before this view; go on to the one before it. It may
+        // be a different object from the one that had focus, so its height on the page counts too.
+        // (Its left edge can't be trusted: it ignores the sidebar.)
+        guard let stop = window.firstResponder as? NSView else { return }
+        let here = view.convert(view.bounds, to: nil).insetBy(dx: 0, dy: -4), there = stop.convert(stop.bounds, to: nil)
+        if stop === canvas || (!(stop is NSText) && here.minY <= there.minY && there.maxY <= here.maxY) {
             window.selectPreviousKeyView(nil)
         }
     }

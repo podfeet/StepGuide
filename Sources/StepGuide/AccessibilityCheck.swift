@@ -331,6 +331,8 @@ enum AccessibilityCheck {
                 await pause(0.15)
                 print("\(n): \(editor.selectedAnnotation?.kind.displayName ?? "no annotation"), focus \(focus(window))")
             }
+            // Without annotations or with four, six presses are enough to get out.
+            print(window.firstResponder is NSText ? "ok:" : "FAILED:", "\(shift ? "Shift-Tab" : "Tab") leaves the picture, \(title)")
         }
         window.makeFirstResponder(nil)
         editor.clearCanvasSelection()
@@ -358,7 +360,10 @@ enum AccessibilityCheck {
             let key = name == "accessibilityLabel" ? "AXDescription" : name.replacingOccurrences(of: "accessibility", with: "AX")
             return e.perform(old, with: key)?.takeUnretainedValue()
         }
-        func text(_ name: String) -> String { (get(name) as? String) ?? "" }
+        func text(_ name: String) -> String {
+            let v = get(name)
+            return v as? String ?? (v as? NSAttributedString)?.string ?? ""   // Some names are styled text.
+        }
         let role = text("accessibilityRole").replacingOccurrences(of: "AX", with: "")
         let label = [text("accessibilityLabel"), text("accessibilityTitle")].filter { !$0.isEmpty }.joined(separator: " / ")
         let value = get("accessibilityValue").map { "\($0)".prefix(70) } ?? ""

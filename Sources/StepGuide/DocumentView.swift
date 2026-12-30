@@ -29,7 +29,7 @@ struct DocumentView: View {
             .inspector(isPresented: $editor.showInspector) {
                 InspectorView(editor: editor)
                     .tourStop(.inspector, editor, edge: .leading, anchor: .point(UnitPoint(x: 0, y: 0.2)))
-                    .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
+                    .inspectorColumnWidth(min: 270, ideal: 290, max: 380)
             }
         }
         .toolbar { toolbarContent }
@@ -94,10 +94,6 @@ struct DocumentView: View {
             } primaryAction: {
                 editor.capture(.interactive, intent: .newStep)
             }
-            // One outline around the camera and its arrow, which otherwise looks like part of the title.
-            .padding(.horizontal, 2)
-            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.quaternary).allowsHitTesting(false).accessibilityHidden(true) }
-            .padding(.trailing, 6)
             // The toolbar keeps the menu it first made, with Replace Image greyed out. A new identity
             // makes it start over.
             .id(editor.currentStep == nil)
