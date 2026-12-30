@@ -346,6 +346,23 @@ enum RenderTest {
         check("white text on dark colors, black on light ones", RGBA(r: 0, g: 0.3, b: 0.6, a: 1).readableText == .white
               && RGBA(r: 1, g: 0.85, b: 0.2, a: 1).readableText == .black && HeaderFooter.usualTitleBlockColor.readableText == .white
               && RGBA.white.readableText == .black && RGBA.black.readableText == .white)
+        /// The colors of a guide's first heading.
+        func heading(_ design: HeaderFooter) -> NSColor? {
+            guard let page = PDFDocument(data: Exporter.pdf(doc, options: .init(headerFooter: design)))?.page(at: 0),
+                  let text = page.attributedString else { return nil }
+            let at = (text.string as NSString).range(of: "Step number 1").location
+            return at == NSNotFound ? nil : (text.attribute(.foregroundColor, at: at, effectiveRange: nil) as? NSColor)?.usingColorSpace(.sRGB)
+        }
+        func isColor(_ a: NSColor?, _ b: RGBA) -> Bool { a.map { near(RGBA(Color(nsColor: $0)), b) } ?? false }
+        for (name, c) in [("dark gray", nil), ("green", RGBA(r: 0, g: 0.4, b: 0.2, a: 1)), ("yellow", RGBA(r: 1, g: 0.85, b: 0.2, a: 1))] {
+            var d = HeaderFooter(); d.titleBlockColor = c
+            check("headings match \(name)", isColor(heading(d), (c ?? HeaderFooter.usualTitleBlockColor).readableOnWhite))
+        }
+        var blueHeadings = design; blueHeadings.headingsMatchTitleBlock = false
+        check("headings are blue when they don't match", isColor(heading(blueHeadings), RGBA(r: 0.05, g: 0.3, b: 0.62, a: 1)))
+        check("colors are darkened for headings only if they need it", [RGBA.white, .yellow, .red, .blue].allSatisfy { $0.readableOnWhite.contrastWithWhite >= 4.5 }
+              && RGBA(r: 0, g: 0.4, b: 0.2, a: 1).readableOnWhite == RGBA(r: 0, g: 0.4, b: 0.2, a: 1))
+        check("the choice survives saving", !HeaderFooter.decode(blueHeadings.encoded).headingsMatchTitleBlock)
         check("settings survive saving", HeaderFooter.decode(design.encoded) == design)
         check("settings from 0.7 still open", HeaderFooter.decode(Data("{\"number\":\"footerLeft\",\"icon\":\"headerLeft\"}".utf8)).titleBlockColor == nil)
 

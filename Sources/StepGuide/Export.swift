@@ -439,7 +439,9 @@ enum Exporter {
         y += th + 48
         if !guide.summary.isEmpty { markdown(guide.summary, indent: 0); y += 8 }
 
-        let headingColor = NSColor(srgbRed: 0.05, green: 0.3, blue: 0.62, alpha: 1)
+        let headingColor = design.headingsMatchTitleBlock
+            ? (design.titleBlockColor ?? HeaderFooter.usualTitleBlockColor).readableOnWhite.nsColor
+            : NSColor(srgbRed: 0.05, green: 0.3, blue: 0.62, alpha: 1)
         if !contents.isEmpty {
             let numberWidth: CGFloat = 40
             func text(_ s: String, size: CGFloat, weight: NSFont.Weight, color: NSColor, alignment: NSTextAlignment = .left) -> NSAttributedString {

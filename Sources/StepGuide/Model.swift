@@ -27,11 +27,19 @@ struct RGBA: Codable, Hashable {
     var color: Color { Color(.sRGB, red: r, green: g, blue: b, opacity: a) }
     var cgColor: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: a) }
     var nsColor: NSColor { NSColor(srgbRed: r, green: g, blue: b, alpha: a) }
-    /// White or black, whichever is easier to read on this color (by the web's contrast formula).
-    var readableText: RGBA {
+    private var luminance: Double {
         func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
-        let luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-        return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05 ? .white : .black
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    }
+    /// How well this color stands out from white, from 1 to 21, by the web's contrast formula.
+    var contrastWithWhite: Double { 1.05 / (luminance + 0.05) }
+    /// White or black, whichever is easier to read on this color.
+    var readableText: RGBA { contrastWithWhite >= (luminance + 0.05) / 0.05 ? .white : .black }
+    /// This color, darkened if needed to be readable as text on a white page (4.5, the web's guideline).
+    var readableOnWhite: RGBA {
+        var c = self
+        while c.contrastWithWhite < 4.5 { c.r *= 0.96; c.g *= 0.96; c.b *= 0.96 }
+        return c
     }
     var hex: String { String(format: "#%02X%02X%02X", Int(r * 255), Int(g * 255), Int(b * 255)) }
 

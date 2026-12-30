@@ -41,6 +41,7 @@ In the PDF preview, click **Page Design…** and the pages update as you make ch
 ### Title block
 
 - **Color** changes the block behind the guide's title. The title is white or black, whichever is easier to read on your color. **Reset** goes back to dark gray.
+- **Headings match this color** uses it for the steps' headings too. Light colors are darkened for headings, so they can be read on a white page. Turn this off for blue headings.
 - **Logo or icon**: choose any picture, such as your logo. StepGuide keeps its own copy, so you can move or delete the original.
 - **Show the logo beside the title** puts it in the title block.
 

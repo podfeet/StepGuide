@@ -47,6 +47,8 @@ struct HeaderFooter: Codable, Equatable {
     var titleBlockColor: RGBA?
     /// Shows the icon beside the title too.
     var iconInTitleBlock = false
+    /// Step headings use the title block's color; otherwise they're blue.
+    var headingsMatchTitleBlock = true
 
     static let usualTitleBlockColor = RGBA(r: 0.25, g: 0.25, b: 0.25, a: 1)
 
@@ -65,6 +67,7 @@ struct HeaderFooter: Codable, Equatable {
         headerOnFirstPage = (try? c.decode(Bool.self, forKey: .headerOnFirstPage)) ?? d.headerOnFirstPage
         titleBlockColor = try? c.decode(RGBA.self, forKey: .titleBlockColor)
         iconInTitleBlock = (try? c.decode(Bool.self, forKey: .iconInTitleBlock)) ?? d.iconInTitleBlock
+        headingsMatchTitleBlock = (try? c.decode(Bool.self, forKey: .headingsMatchTitleBlock)) ?? d.headingsMatchTitleBlock
     }
 
     // MARK: Saving
@@ -212,6 +215,8 @@ struct HeaderFooterControls: View {
                             .help("Go back to dark gray")
                     }
                 }
+                Toggle("Headings match this color", isOn: binding(\.headingsMatchTitleBlock))
+                    .help("Light colors are darkened for headings, so they can be read on a white page. When this is off, headings are blue.")
                 iconPicture
                 Toggle("Show the logo beside the title", isOn: binding(\.iconInTitleBlock))
                     .disabled(iconData == nil)
