@@ -212,8 +212,7 @@ enum ToolbarFit {
             place(editor)
             guard !missing(window).isEmpty else { return }
             window.titleVisibility = title(editor) == .hidden ? .visible : .hidden
-            try? await Task.sleep(for: .milliseconds(30))
-            window.titleVisibility = title(editor)   // Even if cancelled, so it's never left the wrong way.
+            window.titleVisibility = title(editor)   // At once, so nothing blinks.
             try? await Task.sleep(for: .milliseconds(60))
             guard !Task.isCancelled else { return }
             if !missing(window).isEmpty { editor.toolsShown = max(1, editor.toolsShown - 1) }
