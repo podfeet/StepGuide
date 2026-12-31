@@ -18,7 +18,7 @@ Choose a tool from the middle of the toolbar, or press its key. The keys work an
 - **Magnifier** (M): Drag out a circle to enlarge what's inside it. It's always a perfect circle.
 - **Crop** (C): Drag across the part of the picture to keep
 
-If the window is too narrow for all the tools, the last ones move into a menu: click the **double chevron** (») at the right end of the tools. The tool you're using always stays in view. The keys work as usual.
+If the window is too narrow for everything in the toolbar, the guide's name is hidden first. Then the last tools move into a menu: click the **double chevron** (») at the right end of the tools. The tool you're using always stays in view. The keys work as usual.
 
 After you draw, the new annotation is selected, and you can drag its handles to adjust it with any tool. You can also drag any annotation to move it without changing tools: the pointer becomes an open hand over one you can move. Rectangles, ellipses, spotlights and magnifiers are picked up by their outline, so you can still draw inside them. With the Text tool, click text to edit it, or drag it to move it.
 

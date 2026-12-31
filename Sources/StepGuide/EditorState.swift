@@ -55,6 +55,8 @@ final class EditorState {
     var showInspector = true
     /// How many annotation tools the toolbar has room for; the rest are in a menu beside them.
     var toolsShown = Tool.allCases.count
+    @ObservationIgnored var toolbarSpace: CGFloat = 0
+    @ObservationIgnored var toolbarSettling: Task<Void, Never>?
     var sidebar = NavigationSplitViewVisibility.automatic
     var showPreview = false
     var showPlaceAtText = false

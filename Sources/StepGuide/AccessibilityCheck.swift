@@ -225,43 +225,94 @@ enum AccessibilityCheck {
         return (window, editor)
     }
 
-    /// Checks that every toolbar button shows at any window width, and pictures the toolbar at some.
-    static func toolbar(image: URL, output: URL) async {
+    /// Checks that every toolbar button stays in the toolbar however narrow the window gets, and
+    /// pictures the toolbar at some widths. It needs a real document window: the toolbar of one made
+    /// by hand (`sampleWindow`) runs over the sidebar, so it has more room.
+    static func toolbar(output: URL) async {
         NSApp.setActivationPolicy(.accessory)
-        for w in NSApp.windows where w.isVisible { w.close() }
-        guard let png = try? Data(contentsOf: image) else { print("Can't read \(image.path)"); return }
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        let (window, editor) = await sampleWindow()
-        editor.receive(CapturedImage(data: png, title: "A step with quite a long title, to fill the toolbar"), intent: .newStep)
-        editor.documentDidChange()
         await pause(1)
+        let file = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.items.contains { $0.title == "New Practice Guide" } }
+        if let file, let i = file.items.firstIndex(where: { $0.title == "New Practice Guide" }) { file.performActionForItem(at: i) }
+        await pause(2)
+        guard let editor = CaptureRouter.shared.activeEditor, let window = editor.window else { print("FAILED: no guide window"); return }
         var ok = true
+        func check(_ what: String) {
+            let missing = ToolbarFit.missing(window).map(\.label)
+            // Buttons can all be there and still be drawn over each other, or squeezed.
+            let frames = (window.toolbar?.visibleItems ?? []).compactMap { item in
+                item.view.map { (item.label, $0.convert($0.bounds, to: nil), $0.fittingSize.width) }
+            }.sorted { $0.1.minX < $1.1.minX }
+            var crowded = zip(frames, frames.dropFirst()).filter { $0.1.maxX > $1.1.minX + 1 }.map { "\($0.0) over \($1.0)" }
+            crowded += frames.filter { $0.1.width < $0.2 - 1 }.map { "\($0.0) squeezed" }
+            // The title isn't one of the buttons, but needs its own room.
+            if window.titleVisibility == .visible, let camera = frames.first(where: { $0.0 == "Capture" }),
+               let tool = frames.first(where: { $0.0 == "Tool" }), tool.1.minX - camera.1.maxX < 80 { crowded.append("Tool over the title") }
+            let where_ = frames.map { "\($0.0) \(Int($0.1.minX))-\(Int($0.1.maxX))/\(Int($0.2))" }
+            let tools = ToolPicker.shown(editor.toolsShown, using: editor.tool)
+            let title = (window.titleVisibility == .hidden) == (editor.toolbarSpace < ToolbarFit.titleNeeds)
+            let good = missing.isEmpty && crowded.isEmpty && title && tools.count == min(editor.toolsShown, ToolbarFit.toolsShown(in: editor.toolbarSpace)) && (window.toolbar?.items.count ?? 0) > 5 && tools.contains(editor.tool)
+            if !good { ok = false }
+            print(good ? "ok:" : "FAILED:", "\(what): window \(Int(window.frame.width)), room \(Int(editor.toolbarSpace)), \(tools.count) tools\(window.titleVisibility == .hidden ? ", no title" : "")", missing, crowded, good ? "" : "\(where_)")
+        }
+        func picture(_ name: String) {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            p.arguments = ["-x", "-o", "-l\(window.windowNumber)", output.appendingPathComponent(name + ".png").path]
+            try? p.run(); p.waitUntilExit()
+        }
+        func resize(_ width: CGFloat) { window.setFrame(NSRect(x: 60, y: 100, width: width, height: 600), display: true) }
+        editor.select(step: EditorState.overviewID)
+        await pause(0.5)
+        editor.select(step: editor.doc.guide.steps[0].id)
         for sidebar in [true, false] {
             editor.sidebar = sidebar ? .all : .detailOnly
-            editor.tool = sidebar ? .select : .crop   // Crop is the first that would go into the menu.
-            await pause(0.6)
-            for width in stride(from: 1240, through: 800, by: -20) {
-                window.setContentSize(NSSize(width: width, height: 600))
-                await pause(0.25)
-                let items = window.toolbar?.items.filter { !$0.itemIdentifier.rawValue.hasPrefix("NSToolbar") } ?? []
-                let visible = Set(window.toolbar?.visibleItems?.map(\.itemIdentifier) ?? [])
-                let missing = items.filter { !visible.contains($0.itemIdentifier) }
-                let tools = ToolPicker.shown(editor.toolsShown, using: editor.tool)
-                let fits = missing.isEmpty && tools.contains(editor.tool) && tools.count == editor.toolsShown && Int(window.frame.width) == width
-                if !fits { ok = false }
-                print(fits ? "ok:" : "FAILED:", "sidebar \(sidebar ? "shown" : "hidden"), \(Int(window.frame.width)) wide, \(editor.toolsShown) tools, \(items.count - missing.count) of \(items.count) buttons")
-                if sidebar, [1240, 940, 800].contains(width) {
-                    if width == 800 { editor.tool = .spotlight }
-                    await pause(0.5)
-                    let p = Process()
-                    p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-                    p.arguments = ["-x", "-o", "-l\(window.windowNumber)", output.appendingPathComponent("toolbar-\(width).png").path]
-                    try? p.run(); p.waitUntilExit()
+            await pause(0.8)
+            var narrowest: CGFloat { max(window.minSize.width, window.contentMinSize.width) }
+            print("--- sidebar \(sidebar ? "shown" : "hidden"), narrowest \(Int(narrowest))")
+            for tool in [Tool.select, .crop] {
+                editor.tool = tool
+                // As when dragging the window's edge, checking along the way.
+                var width: CGFloat = 1300, step = 0
+                while width >= narrowest {
+                    resize(width); width -= 10; step += 1
+                    await pause(0.017)
+                    if step % 7 == 0 { await pause(0.12); check("dragging, \(tool.label)") }
                 }
+                resize(narrowest); await pause(0.3); check("narrowest, \(tool.label)")
+                while width < 1300 {
+                    resize(width); width += 10; step += 1
+                    await pause(0.017)
+                    if step % 7 == 0 { await pause(0.05); check("dragging wider, \(tool.label)") }
+                }
+                resize(narrowest); await pause(0.3)
+                if tool == .crop { picture(sidebar ? "narrowest-sidebar" : "narrowest") }
+            }
+            // All at once, as when tiling windows.
+            for jump: CGFloat in [1300, 700, 990, 1200, narrowest, 850] {
+                resize(jump); await pause(1); check("jumping")
+                if jump == 990 { picture(sidebar ? "990-sidebar" : "990") }
             }
         }
-        dump(window, "Narrow window")
+        for width: CGFloat in [1100, 900, 700] {
+            editor.sidebar = .detailOnly
+            resize(width); await pause(1)
+            editor.sidebar = .all
+            await pause(1.3); check("showing the sidebar")
+        }
+        resize(800)
+        editor.select(step: EditorState.overviewID); await pause(0.6)
+        editor.select(step: editor.doc.guide.steps[0].id); await pause(1); check("from the Overview to a step")
+        editor.showInspector.toggle(); await pause(1); check("inspector hidden")
+        editor.showInspector.toggle(); await pause(1); check("inspector shown")
+        let counts = stride(from: ToolbarFit.narrowest, through: 1400, by: 5).map { ToolbarFit.toolsShown(in: $0) }
+        let grows = zip(counts, counts.dropFirst()).allSatisfy { $0 <= $1 }
+        if !grows { ok = false }
+        print(grows ? "ok:" : "FAILED:", "a wider window never shows fewer tools")
+        editor.sidebar = .all
+        resize(1150); await pause(1); check("title and every tool"); picture("1150-sidebar")
         print(ok ? "OK" : "FAILED")
+        window.close()
     }
 
     /// Tab, Shift-Tab, Return and pasting in the alt text box, and that the instructions still take them.

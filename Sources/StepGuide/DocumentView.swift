@@ -31,9 +31,16 @@ struct DocumentView: View {
                     .tourStop(.inspector, editor, edge: .leading, anchor: .point(UnitPoint(x: 0, y: 0.2)))
                     .inspectorColumnWidth(min: 270, ideal: 290, max: 380)
             }
+            .frame(minWidth: editor.sidebar == .detailOnly ? ToolbarFit.narrowest + ToolbarFit.windowButtons : ToolbarFit.narrowest)
+            // The toolbar's buttons are above this column, beside the sidebar. Without a sidebar, the
+            // window's own buttons take some of the room.
+            .onGeometryChange(for: CGFloat.self) {
+                let f = $0.frame(in: .global)
+                return f.maxX - max(f.minX, ToolbarFit.windowButtons)
+            } action: { editor.toolbarSpace = $0; ToolbarFit.fit(editor) }
+            .onChange(of: editor.currentStep == nil) { ToolbarFit.fit(editor) }
         }
         .toolbar { toolbarContent }
-        .onGeometryChange(for: Int.self) { ToolPicker.toolsShown(inWindow: $0.size.width) } action: { editor.toolsShown = $0 }
         .sheet(isPresented: $editor.showPlaceAtText) { PlaceAtTextSheet(editor: editor) }
         .focusedSceneValue(\.editor, editor)
         .background(WindowReader { [editor] w in
@@ -140,20 +147,84 @@ struct DocumentView: View {
     }
 }
 
+/// Keeps every button in the toolbar. When a toolbar runs out of room, macOS moves whole items out of
+/// it, starting with Export and the inspector's. So before that happens the title goes, and then the
+/// tools shrink to as many as fit.
+@MainActor
+enum ToolbarFit {
+    /// What everything but the tools needs, with and without the title, and what each tool needs.
+    /// Measured in macOS 27; `settle` corrects them if they're wrong.
+    private static let withTitle: CGFloat = 440, withoutTitle: CGFloat = 330, chevron: CGFloat = 42
+    static let each: CGFloat = 40
+    /// The title shows only when every tool fits beside it, so a wider window never shows fewer tools.
+    static var titleNeeds: CGFloat { withTitle + CGFloat(Tool.allCases.count) * each + 6 }
+    /// The close, minimize, zoom and sidebar buttons, when there's no sidebar for them to be over.
+    nonisolated static let windowButtons: CGFloat = 160
+    /// Room for one tool, the chevron and every other button.
+    static let narrowest: CGFloat = 420
+
+    static func toolsShown(in space: CGFloat) -> Int {
+        let all = Tool.allCases.count
+        let room = space - (space < titleNeeds ? withoutTitle : withTitle)
+        if room >= CGFloat(all) * each + 6 { return all }
+        return max(1, min(all - 2, Int((room - chevron) / each)))
+    }
+
+    static func fit(_ editor: EditorState) {
+        guard editor.toolbarSpace > 0 else { return }
+        let before = editor.toolsShown
+        editor.toolsShown = toolsShown(in: editor.toolbarSpace)
+        editor.window?.titleVisibility = title(editor)
+        if editor.toolsShown != before { Task { place(editor) } }
+        editor.toolbarSettling?.cancel()
+        editor.toolbarSettling = Task { await settle(editor) }
+    }
+
+    /// macOS doesn't move the tools when their width changes: they'd grow over the camera button. This
+    /// tells it that they have a new width.
+    private static func place(_ editor: EditorState) {
+        guard let tools = editor.window?.toolbar?.items.first(where: { $0.label == "Tool" })?.view else { return }
+        tools.invalidateIntrinsicContentSize()
+        tools.superview?.invalidateIntrinsicContentSize()
+    }
+
+    private static func title(_ editor: EditorState) -> NSWindow.TitleVisibility {
+        editor.toolbarSpace < titleNeeds ? .hidden : .visible
+    }
+
+    /// StepGuide's own buttons that macOS has moved out of the toolbar.
+    static func missing(_ window: NSWindow) -> [NSToolbarItem] {
+        guard let bar = window.toolbar else { return [] }
+        let visible = bar.visibleItems ?? []
+        return bar.items.filter { item in
+            let id = item.itemIdentifier.rawValue
+            return !id.hasPrefix("NSToolbar") && !id.hasPrefix("com.apple.") && !visible.contains { $0 === item }
+        }
+    }
+
+    /// After a sudden change, such as showing the sidebar, macOS may already have moved buttons out,
+    /// and it doesn't put them back when the tools shrink. Changing the title makes it look again.
+    private static func settle(_ editor: EditorState) async {
+        for _ in 0..<6 {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled, let window = editor.window, window.isVisible else { return }
+            window.titleVisibility = title(editor)
+            place(editor)
+            guard !missing(window).isEmpty else { return }
+            window.titleVisibility = title(editor) == .hidden ? .visible : .hidden
+            try? await Task.sleep(for: .milliseconds(30))
+            window.titleVisibility = title(editor)   // Even if cancelled, so it's never left the wrong way.
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled else { return }
+            if !missing(window).isEmpty { editor.toolsShown = max(1, editor.toolsShown - 1) }
+        }
+    }
+}
+
 /// The annotation tools. In a narrow window the last ones move into a menu under a chevron, so that
 /// macOS doesn't drop the Export and Inspector buttons from the toolbar to make room.
 struct ToolPicker: View {
     @Bindable var editor: EditorState
-
-    /// Window width that fits every tool, and how much each one takes.
-    private static let roomy: CGFloat = 955, each: CGFloat = 40
-
-    static func toolsShown(inWindow width: CGFloat) -> Int {
-        let all = Tool.allCases.count
-        guard width < roomy else { return all }
-        // One more goes into the menu to make room for its chevron.
-        return max(2, all - 1 - Int(((roomy - width) / each).rounded(.up)))
-    }
 
     /// The first `count` tools. If the one in use isn't among them, it takes the last place, so
     /// it's always in view and highlighted.
@@ -172,6 +243,9 @@ struct ToolPicker: View {
             }
             .pickerStyle(.segmented)
             .labelStyle(.iconOnly)
+            // Without a set width, the toolbar can keep a width it measured too early when tools come
+            // back, and draw them over the camera button.
+            .frame(width: CGFloat(shown.count) * ToolbarFit.each + 4)
             .accessibilityLabel("Annotation tools")
             if !rest.isEmpty {
                 Menu {

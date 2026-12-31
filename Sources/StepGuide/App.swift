@@ -129,10 +129,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         // Development: StepGuide --tour-check goes through the welcome window and the tour.
-        if let i = args.firstIndex(of: "--toolbar-test"), args.count > i + 2 {
-            let image = URL(fileURLWithPath: args[i + 1]), out = URL(fileURLWithPath: args[i + 2])
+        if let i = args.firstIndex(of: "--toolbar-test"), args.count > i + 1 {
+            let out = URL(fileURLWithPath: args[i + 1])
             Task { @MainActor in
-                await AccessibilityCheck.toolbar(image: image, output: out)
+                await AccessibilityCheck.toolbar(output: out)
                 fflush(stdout)
                 exit(0)
             }
