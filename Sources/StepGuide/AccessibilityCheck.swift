@@ -238,7 +238,7 @@ enum AccessibilityCheck {
         var ok = true
         for sidebar in [true, false] {
             editor.sidebar = sidebar ? .all : .detailOnly
-            editor.tool = sidebar ? .select : .crop   // Crop is the first to go into the menu, whose button then gets wider.
+            editor.tool = sidebar ? .select : .crop   // Crop is the first that would go into the menu.
             await pause(0.6)
             for width in stride(from: 1240, through: 800, by: -20) {
                 window.setContentSize(NSSize(width: width, height: 600))
@@ -246,7 +246,8 @@ enum AccessibilityCheck {
                 let items = window.toolbar?.items.filter { !$0.itemIdentifier.rawValue.hasPrefix("NSToolbar") } ?? []
                 let visible = Set(window.toolbar?.visibleItems?.map(\.itemIdentifier) ?? [])
                 let missing = items.filter { !visible.contains($0.itemIdentifier) }
-                let fits = missing.isEmpty && Int(window.frame.width) == width
+                let tools = ToolPicker.shown(editor.toolsShown, using: editor.tool)
+                let fits = missing.isEmpty && tools.contains(editor.tool) && tools.count == editor.toolsShown && Int(window.frame.width) == width
                 if !fits { ok = false }
                 print(fits ? "ok:" : "FAILED:", "sidebar \(sidebar ? "shown" : "hidden"), \(Int(window.frame.width)) wide, \(editor.toolsShown) tools, \(items.count - missing.count) of \(items.count) buttons")
                 if sidebar, [1240, 940, 800].contains(width) {

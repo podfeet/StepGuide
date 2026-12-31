@@ -155,8 +155,15 @@ struct ToolPicker: View {
         return max(2, all - 1 - Int(((roomy - width) / each).rounded(.up)))
     }
 
+    /// The first `count` tools. If the one in use isn't among them, it takes the last place, so
+    /// it's always in view and highlighted.
+    static func shown(_ count: Int, using tool: Tool) -> [Tool] {
+        let first = Array(Tool.allCases.prefix(count))
+        return first.contains(tool) ? first : first.dropLast() + [tool]
+    }
+
     var body: some View {
-        let shown = Tool.allCases.prefix(editor.toolsShown), rest = Tool.allCases.dropFirst(editor.toolsShown)
+        let shown = Self.shown(editor.toolsShown, using: editor.tool), rest = Tool.allCases.filter { !shown.contains($0) }
         HStack(spacing: 0) {
             Picker("Tool", selection: $editor.tool) {
                 ForEach(shown) { tool in
@@ -167,21 +174,17 @@ struct ToolPicker: View {
             .labelStyle(.iconOnly)
             .accessibilityLabel("Annotation tools")
             if !rest.isEmpty {
-                let chosen = rest.first { $0 == editor.tool }
                 Menu {
                     ForEach(rest) { tool in
-                        Toggle(isOn: Binding(get: { editor.tool == tool }, set: { _ in editor.tool = tool })) {
-                            Label(name(tool), systemImage: tool.symbol)
-                        }
+                        Button(name(tool), systemImage: tool.symbol) { editor.tool = tool }
                     }
                 } label: {
-                    // A tool chosen from the menu, or with its key, shows here so you can see what's chosen.
-                    Image(systemName: chosen?.symbol ?? "chevron.right.2")
+                    Image(systemName: "chevron.right.2")
                 }
-                .menuIndicator(chosen == nil ? .hidden : .visible)
+                .menuIndicator(.hidden)
                 .fixedSize()
-                .accessibilityLabel(chosen.map { "More annotation tools, \($0.label) chosen" } ?? "More annotation tools")
-                .help(chosen.map(name) ?? "More annotation tools")
+                .accessibilityLabel("More annotation tools")
+                .help("More annotation tools")
             }
         }
         .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
