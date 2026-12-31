@@ -69,7 +69,7 @@ struct CanvasView: View {
         let texts = OCRStore.shared.canvasTexts(step.canvas, images: editor.doc.images)
 
         ZStack(alignment: .topLeading) {
-            // The background, images, blur and spotlights are drawn once into a cached picture at screen
+            // The background, images, blur, spotlights and magnifiers are drawn once into a cached picture at screen
             // resolution; only the annotations are redrawn while one is being dragged.
             let base = baseLayer.image(step: step, canvas: c, images: editor.doc.images, pixelScale: z * displayScale)
             Canvas { ctx, _ in
@@ -403,7 +403,7 @@ struct CanvasView: View {
         case let .create(id):
             if let i = c.annotations.firstIndex(where: { $0.id == id }) {
                 if [.counter, .text].contains(c.annotations[i].kind) { c.annotations[i].start = current }
-                else { c.annotations[i].end = shift ? CanvasGeometry.constrained(from: start, to: current, kind: c.annotations[i].kind) : current }
+                else { c.annotations[i].end = shift || c.annotations[i].kind.isAlwaysEven ? CanvasGeometry.constrained(from: start, to: current, kind: c.annotations[i].kind) : current }
             }
         case let .move(id, original):
             if let i = c.annotations.firstIndex(where: { $0.id == id }) {
@@ -469,6 +469,7 @@ struct CanvasView: View {
             if a.kind.isBoxed || a.kind == .arrow, hypot(current.x - start.x, current.y - start.y) < 4 {
                 // A plain click makes a default-sized shape.
                 if a.kind == .arrow { a.end = start; a.start = CGPoint(x: start.x - 80, y: start.y + 60) }
+                else if a.kind.isAlwaysEven { a.start = CGPoint(x: start.x - 60, y: start.y - 60); a.end = CGPoint(x: start.x + 60, y: start.y + 60) }
                 else { a.start = CGPoint(x: start.x - 60, y: start.y - 25); a.end = CGPoint(x: start.x + 60, y: start.y + 25) }
             }
             keepOnCanvas(&a, c)
@@ -538,7 +539,7 @@ private struct CounterActions: ViewModifier {
     }
 }
 
-/// The last rendered base layer (background, images, blur, spotlights) of a canvas, reused until one of
+/// The last rendered base layer (background, images, blur, spotlights, magnifiers) of a canvas, reused until one of
 /// those changes. A class, so filling it while SwiftUI draws doesn't count as a state change.
 final class BaseLayerCache {
     private struct Key: Hashable {

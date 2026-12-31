@@ -67,7 +67,7 @@ struct RGBA: Codable, Hashable {
 // MARK: - Annotations
 
 enum AnnotationKind: String, Codable, CaseIterable, Identifiable {
-    case arrow, rectangle, ellipse, highlight, text, counter, blur, spotlight
+    case arrow, rectangle, ellipse, highlight, text, counter, blur, spotlight, magnifier
     var id: String { rawValue }
 
     var displayName: String {
@@ -80,6 +80,7 @@ enum AnnotationKind: String, Codable, CaseIterable, Identifiable {
         case .counter: "Counter"
         case .blur: "Blur"
         case .spotlight: "Spotlight"
+        case .magnifier: "Magnifier"
         }
     }
 
@@ -93,14 +94,18 @@ enum AnnotationKind: String, Codable, CaseIterable, Identifiable {
         case .counter: "1.circle.fill"
         case .blur: "eye.slash"
         case .spotlight: "flashlight.on.fill"
+        case .magnifier: "plus.magnifyingglass"
         }
     }
 
     /// Kinds defined by a box (two corners) rather than a point or a line.
-    var isBoxed: Bool { [.rectangle, .ellipse, .highlight, .blur, .spotlight].contains(self) }
+    var isBoxed: Bool { [.rectangle, .ellipse, .highlight, .blur, .spotlight, .magnifier].contains(self) }
 
     /// Kinds that change the picture itself, so they're always under the other annotations.
-    var isPictureEffect: Bool { self == .blur || self == .spotlight }
+    var isPictureEffect: Bool { [.blur, .spotlight, .magnifier].contains(self) }
+
+    /// Kinds that are square or round however they're dragged, not only with Shift.
+    var isAlwaysEven: Bool { self == .magnifier }
 }
 
 enum ArrowHeads: String, Codable, CaseIterable {
@@ -168,6 +173,13 @@ struct AnnotationStyle: Codable, Hashable {
     var shadowSizeValue: Double?
     var shadowDirectionValue: ShadowDirection?
     var dimmingValue: Int?
+    var magnificationValue: Double?
+    static let magnifications = 1.25...3.0
+    /// How much bigger a magnifier shows what's inside it.
+    var magnification: Double {
+        get { magnificationValue ?? 1.5 }
+        set { magnificationValue = min(Self.magnifications.upperBound, max(Self.magnifications.lowerBound, newValue)) }
+    }
     var lineStyleValue: LineStyle?
     var lineStyle: LineStyle { get { lineStyleValue ?? .solid } set { lineStyleValue = newValue } }
     var arrowStyleValue: ArrowStyle?
@@ -198,6 +210,8 @@ struct AnnotationStyle: Codable, Hashable {
             s.size = 10; s.lineWidth = 0
         case .spotlight:
             s.lineWidth = 0
+        case .magnifier:
+            s.lineWidth = 4; s.shadow = true
         }
         return s
     }
@@ -251,7 +265,11 @@ struct StepCanvas: Codable, Hashable {
         var r = CGRect.null
         for i in images { r = r.union(i.frame) }
         // A spotlight only affects the picture, so one that hangs over the edge needs no more room.
-        for a in annotations where a.kind != .spotlight || images.isEmpty { r = r.union(CanvasGeometry.bounds(of: a)) }
+        for a in annotations where a.kind != .spotlight || images.isEmpty {
+            // A magnifier near the edge keeps its whole line.
+            let line = a.kind == .magnifier ? a.style.lineWidth / 2 : 0
+            r = r.union(CanvasGeometry.bounds(of: a).insetBy(dx: -line, dy: -line))
+        }
         return r
     }
 
@@ -319,9 +337,9 @@ struct StepCanvas: Codable, Hashable {
     }
 
     /// Annotations from back to front, for clicking. Spotlights and blur are always at the back,
-    /// with blur in front so it can be clicked inside a spotlight. This is separate from the order of `annotations`, which numbers the counters.
+    /// with blur in front so it can be clicked inside a spotlight, and magnifiers on top. This is separate from the order of `annotations`, which numbers the counters.
     var layered: [Annotation] {
-        annotations.filter { $0.kind == .spotlight } + annotations.filter { $0.kind == .blur } + arrangeable
+        [.spotlight, .blur, .magnifier].flatMap { kind in annotations.filter { $0.kind == kind } } + arrangeable
     }
 
     /// The annotations that can be moved in front of or behind each other, back to front.

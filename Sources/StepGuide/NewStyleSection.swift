@@ -69,6 +69,14 @@ struct NewAnnotationStyleSection: View {
                 LabeledSlider(title: "Block size", value: style(\.size), range: 4...40)
             case .spotlight:
                 DimmingSlider(editor: editor)
+            case .magnifier:
+                MagnificationSlider(value: style(\.magnification))
+                ColorPicker("Line color", selection: color(\.stroke), supportsOpacity: false)
+                LabeledSlider(title: "Thickness", value: style(\.lineWidth), range: 0...20)
+                Picker("Line", selection: style(\.lineStyle)) {
+                    ForEach(LineStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                shadowControls
             }
         } header: {
             Label("New \(kind.displayName)", systemImage: kind.symbol)

@@ -119,6 +119,9 @@ enum AnnotationDescriber {
         case .spotlight:
             let inside = containedText(in: a.rect, texts: texts)
             return "Spotlight\(inside.map { " on “\($0)”" } ?? ", \(region(center, in: size))"), dimming \(a.style.dimming) of 9"
+        case .magnifier:
+            let inside = containedText(in: a.rect, texts: texts)
+            return "Magnifier\(inside.map { " on “\($0)”" } ?? ", \(region(center, in: size))"), \(a.style.magnification.formatted()) times"
         case .rectangle, .ellipse, .highlight, .blur:
             let name = a.kind == .blur ? "Blur" : "\(a.style.stroke.name.capitalized) \(a.kind.displayName.lowercased())"
             if let inside = containedText(in: a.rect, texts: texts) {
@@ -149,14 +152,16 @@ final class PresetStore {
         if let data = d.data(forKey: "presets"), let p = try? JSONDecoder().decode([StylePreset].self, from: data) { presets = p }
         if let data = d.data(forKey: "styleDefaults"), let p = try? JSONDecoder().decode([AnnotationKind: AnnotationStyle].self, from: data) { defaults = p }
         if let n = d.object(forKey: "spotlightDimming") as? Int { defaults[.spotlight, default: .builtInDefault(for: .spotlight)].dimming = n }
+        if let data = d.data(forKey: "magnifierStyle") { defaults[.magnifier] = try? JSONDecoder().decode(AnnotationStyle.self, from: data) }
     }
 
     private func save() {
         UserDefaults.standard.set(try? JSONEncoder().encode(presets), forKey: "presets")
-        // Kept apart from the others: version 0.5 can't read styles that include a kind it doesn't
+        // Kept apart from the others: older versions can't read styles that include a kind they don't
         // know, and would lose all of them.
-        UserDefaults.standard.set(try? JSONEncoder().encode(defaults.filter { $0.key != .spotlight }), forKey: "styleDefaults")
+        UserDefaults.standard.set(try? JSONEncoder().encode(defaults.filter { ![.spotlight, .magnifier].contains($0.key) }), forKey: "styleDefaults")
         UserDefaults.standard.set(defaults[.spotlight]?.dimming, forKey: "spotlightDimming")
+        UserDefaults.standard.set(defaults[.magnifier].flatMap { try? JSONEncoder().encode($0) }, forKey: "magnifierStyle")
     }
 
     func style(for kind: AnnotationKind) -> AnnotationStyle { defaults[kind] ?? .builtInDefault(for: kind) }

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Tool: String, CaseIterable, Identifiable {
-    case select, arrow, rectangle, ellipse, highlight, text, counter, blur, spotlight, crop
+    case select, arrow, rectangle, ellipse, highlight, text, counter, blur, spotlight, magnifier, crop
     var id: String { rawValue }
 
     var kind: AnnotationKind? { AnnotationKind(rawValue: rawValue) }
@@ -35,6 +35,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .counter: "n"
         case .blur: "b"
         case .spotlight: "s"
+        case .magnifier: "m"
         case .crop: "c"
         }
     }
@@ -479,6 +480,10 @@ final class EditorState {
                 switch a.kind {
                 case .counter: a.style.size = max(8, a.style.size + (dx + dy) / 2)
                 case .text: a.style.fontSize = max(8, a.style.fontSize + (dx + dy) / 2)
+                case .magnifier:
+                    let size = max(20, a.rect.width + dx + dy)
+                    a.start = a.rect.origin
+                    a.end = CGPoint(x: a.start.x + size, y: a.start.y + size)
                 default:
                     a.end.x += a.end.x >= a.start.x ? dx : -dx
                     a.end.y += a.end.y >= a.start.y ? dy : -dy
@@ -571,6 +576,12 @@ final class EditorState {
         case .rectangle, .ellipse, .highlight, .blur, .spotlight:
             let box = r.insetBy(dx: kind == .highlight ? -2 : -6, dy: kind == .highlight ? -1 : -5)
             a.start = box.origin; a.end = CGPoint(x: box.maxX, y: box.maxY)
+        case .magnifier:
+            // Centered on the text, big enough to show it enlarged, without hanging over the edge.
+            let edge = 2 * min(r.midX, r.midY, size.width - r.midX, size.height - r.midY)
+            let wide = max(80, min(240, r.width * a.style.magnification + 20, edge - a.style.lineWidth))
+            a.start = CGPoint(x: r.midX - wide / 2, y: r.midY - wide / 2)
+            a.end = CGPoint(x: r.midX + wide / 2, y: r.midY + wide / 2)
         case .counter:
             let rad = a.style.size
             let left = r.minX - rad - 6

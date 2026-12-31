@@ -67,7 +67,7 @@ struct DocumentView: View {
         }
     }
 
-    /// Tool keys (V A R O H T N B S C, and 1 to 9 for a spotlight) work anywhere in the window, not only once the canvas has
+    /// Tool keys (V A R O H T N B S M C, and 1 to 9 for a spotlight) work anywhere in the window, not only once the canvas has
     /// focus, so a tool can be chosen without clicking the image (which would draw with the old
     /// tool). Typing in a text field is left alone.
     private func installToolKeyMonitor() {

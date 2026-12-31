@@ -18,6 +18,11 @@ struct StepGuideApp: App {
             MainActor.assumeIsolated { RenderTest.shadowTest(output: URL(fileURLWithPath: args[i + 1])) }
             exit(0)
         }
+        if let i = args.firstIndex(of: "--magnifier-test"), args.count > i + 2 {
+            let image = URL(fileURLWithPath: args[i + 1]), out = URL(fileURLWithPath: args[i + 2])
+            MainActor.assumeIsolated { RenderTest.magnifierTest(image: image, output: out) }
+            exit(0)
+        }
         if let i = args.firstIndex(of: "--line-test"), args.count > i + 1 {
             let out = URL(fileURLWithPath: args[i + 1])
             MainActor.assumeIsolated { RenderTest.lineTest(output: out) }

@@ -122,7 +122,7 @@ enum CanvasGeometry {
                 let edge = tolerance + a.style.lineWidth / 2 + 2
                 let r = a.rect
                 if r.insetBy(dx: -edge, dy: -edge).contains(p), !r.insetBy(dx: edge, dy: edge).contains(p) { return a.id }
-            case .ellipse where outlineOnly:
+            case .ellipse where outlineOnly, .magnifier where outlineOnly:
                 let edge = tolerance + a.style.lineWidth / 2 + 2
                 let r = a.rect
                 let rx = max(r.width / 2, 1), ry = max(r.height / 2, 1)
@@ -173,7 +173,7 @@ enum CanvasGeometry {
     /// Moves one handle to `p`. The other end, or the opposite corner, stays where it is.
     /// `constrain` (Shift) keeps boxes square, ellipses round and arrows at 45° steps.
     static func moveHandle(_ index: Int, of a: inout Annotation, to p: CGPoint, constrain: Bool = false) {
-        func target(from anchor: CGPoint) -> CGPoint { constrain ? constrained(from: anchor, to: p, kind: a.kind) : p }
+        func target(from anchor: CGPoint) -> CGPoint { constrain || a.kind.isAlwaysEven ? constrained(from: anchor, to: p, kind: a.kind) : p }
         if a.kind == .arrow {
             if index == 0 { a.start = target(from: a.end) } else { a.end = target(from: a.start) }
             return
@@ -322,9 +322,18 @@ struct CanvasRenderer {
         drawAnnotations(in: ctx)
     }
 
-    /// Background, images, blur and spotlights: everything that doesn't change while an annotation is dragged.
+    /// Background, images, blur, spotlights and magnifiers: everything that doesn't change while an annotation is dragged.
     func drawBase(in ctx: CGContext) {
         ctx.saveGState()
+        drawPictures(in: ctx)
+        drawSpotlights(ctx: ctx)
+        for a in canvas.annotations where a.kind == .magnifier { drawMagnifier(a, ctx: ctx) }
+        ctx.restoreGState()
+    }
+
+    /// The background and images with their blur. Anything that shows the pictures again, such as
+    /// a magnifier, must use this, so it can never show what a blur hides.
+    private func drawPictures(in ctx: CGContext) {
         ctx.setFillColor(canvas.background.cgColor)
         ctx.fill(CGRect(origin: .zero, size: canvas.size))
 
@@ -344,11 +353,34 @@ struct CanvasRenderer {
 
         // Blur sits right on top of the pictures, under every other annotation.
         for a in canvas.annotations where a.kind == .blur { drawBlur(a, ctx: ctx) }
-        drawSpotlights(ctx: ctx)
-        ctx.restoreGState()
     }
 
-    /// Every annotation except blur and spotlights.
+    /// The pictures again, enlarged around the magnifier's center and cut to its circle. Spotlights
+    /// don't dim what's inside.
+    private func drawMagnifier(_ a: Annotation, ctx: CGContext) {
+        let r = a.rect
+        guard r.width > 1, r.height > 1 else { return }
+        let circle = CGPath(ellipseIn: r, transform: nil)
+        ctx.saveGState()
+        if a.style.shadow { Self.setShadow(ctx, size: a.style.shadowSize, direction: a.style.shadowDirection, alpha: 0.5) }
+        ctx.addPath(circle); ctx.setFillColor(canvas.background.cgColor); ctx.fillPath()
+        ctx.restoreGState()
+
+        ctx.saveGState()
+        ctx.addPath(circle); ctx.clip()
+        let k = a.style.magnification
+        ctx.translateBy(x: r.midX, y: r.midY)
+        ctx.scaleBy(x: k, y: k)
+        ctx.translateBy(x: -r.midX, y: -r.midY)
+        var enlarged = self
+        enlarged.screenScale = screenScale.map { $0 * k }   // Sharp, not a stretched copy.
+        enlarged.drawPictures(in: ctx)
+        ctx.restoreGState()
+
+        drawOutline(a, path: circle, ellipse: true, ctx: ctx)
+    }
+
+    /// Every annotation except blur, spotlights and magnifiers.
     func drawAnnotations(in ctx: CGContext) {
         ctx.saveGState()
         for a in canvas.arrangeable {
@@ -365,7 +397,7 @@ struct CanvasRenderer {
             case .text: drawText(a, ctx: ctx)
             case .counter:
                 drawCounter(a, label: counterStyle.label(counterStart + (canvas.counterIndex(of: a.id) ?? 0)), ctx: ctx)
-            case .blur, .spotlight: break
+            case .blur, .spotlight, .magnifier: break
             }
             ctx.restoreGState()
         }
@@ -407,12 +439,16 @@ struct CanvasRenderer {
         let path = ellipse ? CGPath(ellipseIn: r, transform: nil)
             : CGPath(roundedRect: r, cornerWidth: min(a.style.cornerRadius, r.width / 2),
                      cornerHeight: min(a.style.cornerRadius, r.height / 2), transform: nil)
-        let dashed = CanvasGeometry.dashedOutline(a.style.lineStyle, of: r, ellipse: ellipse,
-                                                  cornerRadius: a.style.cornerRadius, width: a.style.lineWidth)
         if a.style.filled {
             ctx.addPath(path); ctx.setFillColor(a.style.fill.cgColor); ctx.fillPath()
             ctx.setShadow(offset: .zero, blur: 0, color: nil)
         }
+        drawOutline(a, path: path, ellipse: ellipse, ctx: ctx)
+    }
+
+    private func drawOutline(_ a: Annotation, path: CGPath, ellipse: Bool, ctx: CGContext) {
+        let dashed = CanvasGeometry.dashedOutline(a.style.lineStyle, of: a.rect, ellipse: ellipse,
+                                                  cornerRadius: a.style.cornerRadius, width: a.style.lineWidth)
         if a.style.lineWidth > 0 {
             ctx.addPath(dashed?.path ?? path)
             ctx.setStrokeColor(a.style.stroke.cgColor)

@@ -60,6 +60,21 @@ struct LabeledSlider: View {
     }
 }
 
+/// How much a magnifier enlarges, in quarter steps.
+struct MagnificationSlider: View {
+    @Binding var value: Double
+    var body: some View {
+        LabeledContent("Magnification") {
+            HStack {
+                Slider(value: $value, in: AnnotationStyle.magnifications, step: 0.25) { Text("Magnification") }
+                    .labelsHidden()
+                    .accessibilityValue("\(value.formatted()) times")
+                Text("\(value.formatted())×").monospacedDigit().frame(width: 42, alignment: .trailing).accessibilityHidden(true)
+            }
+        }
+    }
+}
+
 // MARK: - Annotation
 
 struct AnnotationInspector: View {
@@ -186,6 +201,20 @@ struct AnnotationInspector: View {
                 LabeledSlider(title: "Block size", value: binding(\.style.size), range: 4...40)
             case .spotlight:
                 DimmingSlider(editor: editor)
+            case .magnifier:
+                MagnificationSlider(value: binding(\.style.magnification))
+                ColorPicker("Line color", selection: colorBinding({ binding(\.style.stroke).wrappedValue }, { binding(\.style.stroke).wrappedValue = $0 }))
+                LabeledSlider(title: "Thickness", value: binding(\.style.lineWidth), range: 0...20)
+                Picker("Line", selection: binding(\.style.lineStyle)) {
+                    ForEach(LineStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                Toggle("Shadow", isOn: binding(\.style.shadow))
+                if a.style.shadow {
+                    LabeledSlider(title: "Shadow size", value: binding(\.style.shadowSize), range: 1...20)
+                    Picker("Shadow direction", selection: binding(\.style.shadowDirection)) {
+                        ForEach(ShadowDirection.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
+                }
             }
         }
 
@@ -202,8 +231,9 @@ struct AnnotationInspector: View {
             }
         }
 
-        // A spotlight has only its dimming, so presets would add nothing.
-        if kind != .spotlight {
+        // A spotlight has only its dimming, so presets would add nothing. Saving one for a magnifier
+        // would make version 0.8 lose every preset, since it doesn't know the kind.
+        if kind != .spotlight, kind != .magnifier {
             Section("Presets") {
                 Menu("Apply Preset") {
                     let list = presets.presets(for: kind)

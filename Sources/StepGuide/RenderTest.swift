@@ -93,6 +93,92 @@ enum RenderTest {
         print("OK")
     }
 
+    /// Checks what a magnifier shows, that it never shows what a blur hides, and draws some to look at.
+    static func magnifierTest(image: URL, output: URL) {
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        let saved = PresetStore.shared.defaults[.magnifier]
+        defer { if let saved { PresetStore.shared.setDefault(saved, for: .magnifier) } else { PresetStore.shared.resetDefault(for: .magnifier) } }
+        PresetStore.shared.resetDefault(for: .magnifier)
+
+        // White, with a red square 20 points wide in the middle.
+        let g = CGContext(data: nil, width: 200, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
+                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        g.setFillColor(CGColor(gray: 1, alpha: 1)); g.fill(CGRect(x: 0, y: 0, width: 200, height: 200))
+        g.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); g.fill(CGRect(x: 90, y: 90, width: 20, height: 20))
+        var guide = GuideDocument()
+        guide.images["magnifier-test"] = ImageStore.pngData(g.makeImage()!, dpi: 72)
+        var step = Step()
+        step.canvas.images = [PlacedImage(imageID: "magnifier-test", frame: CGRect(x: 0, y: 0, width: 200, height: 200))]
+        step.canvas.size = CGSize(width: 200, height: 200)
+        guide.guide.steps = [step]
+        let editor = EditorState()
+        editor.attach(Binding(get: { guide }, set: { guide = $0 }), fileURL: nil)
+        editor.select(step: step.id)
+        /// How many points of the middle row look red, on screen and in exports.
+        func reds(onScreen: Bool) -> Int {
+            let s = guide.guide.steps[0]
+            let cg = onScreen ? BaseLayerCache().image(step: s, canvas: s.canvas, images: guide.images, pixelScale: 1)
+                : CanvasRenderer(step: s, images: guide.images).makeImage(scale: 1)
+            guard let cg else { return -1 }
+            let rep = NSBitmapImageRep(cgImage: cg)
+            return (0..<200).filter { x in rep.colorAt(x: x, y: 100).map { $0.redComponent > 0.8 && $0.greenComponent < 0.2 } == true }.count
+        }
+        check("M chooses the tool", editor.pressedKey("m") && editor.tool == .magnifier)
+        var style = PresetStore.shared.style(for: .magnifier)
+        style.stroke = .blue
+        editor.addAnnotation(Annotation(kind: .magnifier, start: CGPoint(x: 50, y: 50), end: CGPoint(x: 150, y: 150), style: style))
+        let id = editor.selectedAnnotationID!
+        for k in [1.25, 1.5, 2, 3] {
+            editor.updateAnnotation(id) { $0.style.magnification = k }
+            for screen in [true, false] {
+                let n = reds(onScreen: screen)
+                check("\(k) times, \(screen ? "on screen" : "exported"): 20 points become \(n)", abs(Double(n) - 20 * k) <= 2)
+            }
+        }
+        let blur = Annotation(kind: .blur, start: CGPoint(x: 60, y: 60), end: CGPoint(x: 140, y: 140), style: { var s = AnnotationStyle.builtInDefault(for: .blur); s.size = 40; return s }())
+        editor.addAnnotation(blur)
+        check("a blur stays blurred when magnified, even added later", reds(onScreen: true) == 0 && reds(onScreen: false) == 0)
+        editor.updateStep { $0.canvas.annotations.removeAll { $0.kind == .blur } }
+
+        editor.selectedAnnotationID = id
+        editor.nudge(dx: 10, dy: 0, resize: true)
+        var a: Annotation { guide.guide.steps[0].canvas.annotations[0] }
+        check("arrow keys keep it round", a.rect.width == a.rect.height && a.rect.width == 110)
+        for h in 0..<4 {
+            var b = a
+            CanvasGeometry.moveHandle(h, of: &b, to: CGPoint(x: 170, y: 20))
+            check("dragging handle \(h) keeps it round", abs(b.rect.width - b.rect.height) < 0.01)
+        }
+        check("can't be rearranged", !editor.canArrangeSelection)
+        check("drawing tools can start inside one", CanvasGeometry.hitTest(CGPoint(x: 100, y: 100), in: guide.guide.steps[0].canvas, outlineOnly: true) == nil)
+        check("VoiceOver description: \(AnnotationDescriber.describe(a, step: guide.guide.steps[0], texts: []))",
+              AnnotationDescriber.describe(a, step: guide.guide.steps[0], texts: []).hasSuffix("3 times"))
+        PresetStore.shared.setDefault(style, for: .magnifier)
+        check("older versions can still read the saved styles", !String(decoding: UserDefaults.standard.data(forKey: "styleDefaults") ?? Data(), as: UTF8.self).contains("magnifier"))
+        let back = (try? JSONEncoder().encode(guide.guide)).flatMap { try? JSONDecoder().decode(Guide.self, from: $0) }
+        check("survives saving", back == guide.guide)
+
+        // One on a real screenshot, with a blur partly under one and a spotlight behind another.
+        if let png = try? Data(contentsOf: image), let size = ImageStore.pointSize(of: png) {
+            var s = Step()
+            s.canvas.images = [PlacedImage(imageID: "picture", frame: CGRect(origin: .zero, size: size))]
+            s.canvas.size = size
+            func add(_ kind: AnnotationKind, _ r: CGRect, _ change: (inout AnnotationStyle) -> Void = { _ in }) {
+                var st = AnnotationStyle.builtInDefault(for: kind); change(&st)
+                s.canvas.annotations.append(Annotation(kind: kind, start: r.origin, end: CGPoint(x: r.maxX, y: r.maxY), style: st))
+            }
+            add(.blur, CGRect(x: 15, y: 290, width: 110, height: 22))
+            add(.magnifier, CGRect(x: 20, y: 60, width: 130, height: 130))
+            add(.magnifier, CGRect(x: 320, y: 70, width: 130, height: 130)) { $0.magnification = 2; $0.lineStyle = .dashed; $0.stroke = .blue }
+            add(.magnifier, CGRect(x: 60, y: 240, width: 120, height: 120)) { $0.magnification = 2; $0.lineStyle = .dotted }
+            add(.magnifier, CGRect(x: 380, y: 360, width: 110, height: 110)) { $0.lineWidth = 8; $0.stroke = .black }
+            s.canvas.fitContent()
+            if let out = CanvasRenderer(step: s, images: ["picture": png]).pngData() { try? out.write(to: output) } else { check("draws", false) }
+        }
+        print(ok ? "OK" : "FAILED")
+    }
+
     /// Checks dashed and dotted outlines, and draws some to look at.
     static func lineTest(output: URL) {
         var ok = true
