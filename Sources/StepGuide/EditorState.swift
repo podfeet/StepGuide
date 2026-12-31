@@ -53,6 +53,8 @@ final class EditorState {
     var selectedImageID: UUID?
     var tool: Tool = .select
     var showInspector = true
+    /// How many annotation tools the toolbar has room for; the rest are in a menu beside them.
+    var toolsShown = Tool.allCases.count
     var sidebar = NavigationSplitViewVisibility.automatic
     var showPreview = false
     var showPlaceAtText = false

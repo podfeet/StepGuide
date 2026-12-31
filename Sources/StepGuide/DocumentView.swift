@@ -33,6 +33,7 @@ struct DocumentView: View {
             }
         }
         .toolbar { toolbarContent }
+        .onGeometryChange(for: Int.self) { ToolPicker.toolsShown(inWindow: $0.size.width) } action: { editor.toolsShown = $0 }
         .sheet(isPresented: $editor.showPlaceAtText) { PlaceAtTextSheet(editor: editor) }
         .focusedSceneValue(\.editor, editor)
         .background(WindowReader { [editor] w in
@@ -105,17 +106,7 @@ struct DocumentView: View {
         // The Overview has no image to annotate, so the annotation tools show only on steps.
         if editor.currentStep != nil {
             ToolbarItem(placement: .principal) {
-                Picker("Tool", selection: $editor.tool) {
-                    ForEach(Tool.allCases) { tool in
-                        Label(tool.label, systemImage: tool.symbol)
-                            .help("\(tool.label) (\(String(tool.key).uppercased()))")
-                            .tag(tool)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelStyle(.iconOnly)
-                .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
-                .accessibilityLabel("Annotation tools")
+                ToolPicker(editor: editor)
                 .tourStop(.tools, editor, edge: .bottom)
             }
         }
@@ -147,6 +138,56 @@ struct DocumentView: View {
             .help("Show or hide the inspector (⌥⌘I)")
         }
     }
+}
+
+/// The annotation tools. In a narrow window the last ones move into a menu under a chevron, so that
+/// macOS doesn't drop the Export and Inspector buttons from the toolbar to make room.
+struct ToolPicker: View {
+    @Bindable var editor: EditorState
+
+    /// Window width that fits every tool, and how much each one takes.
+    private static let roomy: CGFloat = 955, each: CGFloat = 40
+
+    static func toolsShown(inWindow width: CGFloat) -> Int {
+        let all = Tool.allCases.count
+        guard width < roomy else { return all }
+        // One more goes into the menu to make room for its chevron.
+        return max(2, all - 1 - Int(((roomy - width) / each).rounded(.up)))
+    }
+
+    var body: some View {
+        let shown = Tool.allCases.prefix(editor.toolsShown), rest = Tool.allCases.dropFirst(editor.toolsShown)
+        HStack(spacing: 0) {
+            Picker("Tool", selection: $editor.tool) {
+                ForEach(shown) { tool in
+                    Label(tool.label, systemImage: tool.symbol).help(name(tool)).tag(tool)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelStyle(.iconOnly)
+            .accessibilityLabel("Annotation tools")
+            if !rest.isEmpty {
+                let chosen = rest.first { $0 == editor.tool }
+                Menu {
+                    ForEach(rest) { tool in
+                        Toggle(isOn: Binding(get: { editor.tool == tool }, set: { _ in editor.tool = tool })) {
+                            Label(name(tool), systemImage: tool.symbol)
+                        }
+                    }
+                } label: {
+                    // A tool chosen from the menu, or with its key, shows here so you can see what's chosen.
+                    Image(systemName: chosen?.symbol ?? "chevron.right.2")
+                }
+                .menuIndicator(chosen == nil ? .hidden : .visible)
+                .fixedSize()
+                .accessibilityLabel(chosen.map { "More annotation tools, \($0.label) chosen" } ?? "More annotation tools")
+                .help(chosen.map(name) ?? "More annotation tools")
+            }
+        }
+        .disabled(editor.currentStep?.canvas.images.isEmpty ?? true)
+    }
+
+    private func name(_ tool: Tool) -> String { "\(tool.label) (\(String(tool.key).uppercased()))" }
 }
 
 /// The menu beside the camera.

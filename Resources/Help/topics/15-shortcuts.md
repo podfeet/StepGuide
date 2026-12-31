@@ -27,7 +27,7 @@ Summary: Every keyboard shortcut in StepGuide, in one place.
 
 ## Annotating
 
-- **V A R O H T N B S C**: Select, Arrow, Rectangle, Ellipse, Highlight, Text, Counter, Blur, Spotlight, Crop
+- **V A R O H T N B S M C**: Select, Arrow, Rectangle, Ellipse, Highlight, Text, Counter, Blur, Spotlight, Magnifier, Crop
 - **⇧ while drawing or resizing**: Square, circle, or straight or 45° arrow
 - **1 to 9**: Spotlight dimming, slight to dark
 - **Return**: Add the current tool's annotation, or edit selected text

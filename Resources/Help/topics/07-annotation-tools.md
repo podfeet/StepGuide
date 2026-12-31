@@ -1,6 +1,6 @@
 # Annotation Tools
 Section: Annotating
-Summary: Draw arrows, boxes, ovals, highlights, text, numbered counters, blur and spotlights on a screenshot. Each tool has a one-letter key.
+Summary: Draw arrows, boxes, ovals, highlights, text, numbered counters, blur, spotlights and magnifiers on a screenshot. Each tool has a one-letter key.
 
 ![The toolbar. The tools are in the middle, from Select to Crop.](images/toolbar.png)
 
@@ -15,9 +15,12 @@ Choose a tool from the middle of the toolbar, or press its key. The keys work an
 - **Counter** (N): Click to place a numbered circle: 1, 2, 3…
 - **Blur** (B): Drag across anything private to blur it. Hold ⇧ Shift for a square.
 - **Spotlight** (S): Drag around the part that matters to dim the rest of the picture. Hold ⇧ Shift for a square.
+- **Magnifier** (M): Drag out a circle to enlarge what's inside it. It's always a perfect circle.
 - **Crop** (C): Drag across the part of the picture to keep
 
-After you draw, the new annotation is selected, and you can drag its handles to adjust it with any tool. You can also drag any annotation to move it without changing tools: the pointer becomes an open hand over one you can move. Rectangles, ellipses and spotlights are picked up by their outline, so you can still draw inside them. With the Text tool, click text to edit it, or drag it to move it.
+If the window is too narrow for all the tools, the last ones move into a menu: click the **chevron** (») at the right end of the tools. Their keys work as usual.
+
+After you draw, the new annotation is selected, and you can drag its handles to adjust it with any tool. You can also drag any annotation to move it without changing tools: the pointer becomes an open hand over one you can move. Rectangles, ellipses, spotlights and magnifiers are picked up by their outline, so you can still draw inside them. With the Text tool, click text to edit it, or drag it to move it.
 
 ## Changing an annotation
 
@@ -36,6 +39,14 @@ Draw more than one to light up several parts. All the spotlights in a step share
 
 Guides that use a spotlight need a version of StepGuide that has this tool; version 0.5 can't open them.
 
+## Magnifier
+
+A magnifier enlarges the part of the picture at its center. In the inspector, set the **Magnification**, from 1.25 to 3 times, and the line around the circle: its color, thickness, and whether it's solid, dashed or dotted.
+
+The enlarged part covers a little of what's just around it, as a real magnifying glass does. If something under a magnifier is blurred, it stays blurred.
+
+Guides that use a magnifier need a version of StepGuide that has this tool; version 0.8 can't open them.
+
 ## In front or behind
 
 When annotations overlap, the newest is in front. To change that, select one and use the **Arrange** buttons in the inspector, or **Step > Arrange Annotation** in the menu bar:
@@ -45,4 +56,4 @@ When annotations overlap, the newest is in front. To change that, select one and
 
 Counters keep their numbers when you do this.
 
-Blur and spotlights always sit right on the picture, under every other annotation, so arrows and counters drawn over them stay sharp and bright.
+Blur, spotlights and magnifiers always sit right on the picture, under every other annotation, so arrows and counters drawn over them stay sharp and bright.

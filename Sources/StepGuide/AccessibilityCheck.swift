@@ -225,6 +225,44 @@ enum AccessibilityCheck {
         return (window, editor)
     }
 
+    /// Checks that every toolbar button shows at any window width, and pictures the toolbar at some.
+    static func toolbar(image: URL, output: URL) async {
+        NSApp.setActivationPolicy(.accessory)
+        for w in NSApp.windows where w.isVisible { w.close() }
+        guard let png = try? Data(contentsOf: image) else { print("Can't read \(image.path)"); return }
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let (window, editor) = await sampleWindow()
+        editor.receive(CapturedImage(data: png, title: "A step with quite a long title, to fill the toolbar"), intent: .newStep)
+        editor.documentDidChange()
+        await pause(1)
+        var ok = true
+        for sidebar in [true, false] {
+            editor.sidebar = sidebar ? .all : .detailOnly
+            editor.tool = sidebar ? .select : .crop   // Crop is the first to go into the menu, whose button then gets wider.
+            await pause(0.6)
+            for width in stride(from: 1240, through: 800, by: -20) {
+                window.setContentSize(NSSize(width: width, height: 600))
+                await pause(0.25)
+                let items = window.toolbar?.items.filter { !$0.itemIdentifier.rawValue.hasPrefix("NSToolbar") } ?? []
+                let visible = Set(window.toolbar?.visibleItems?.map(\.itemIdentifier) ?? [])
+                let missing = items.filter { !visible.contains($0.itemIdentifier) }
+                let fits = missing.isEmpty && Int(window.frame.width) == width
+                if !fits { ok = false }
+                print(fits ? "ok:" : "FAILED:", "sidebar \(sidebar ? "shown" : "hidden"), \(Int(window.frame.width)) wide, \(editor.toolsShown) tools, \(items.count - missing.count) of \(items.count) buttons")
+                if sidebar, [1240, 940, 800].contains(width) {
+                    if width == 800 { editor.tool = .spotlight }
+                    await pause(0.5)
+                    let p = Process()
+                    p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                    p.arguments = ["-x", "-o", "-l\(window.windowNumber)", output.appendingPathComponent("toolbar-\(width).png").path]
+                    try? p.run(); p.waitUntilExit()
+                }
+            }
+        }
+        dump(window, "Narrow window")
+        print(ok ? "OK" : "FAILED")
+    }
+
     /// Tab, Shift-Tab, Return and pasting in the alt text box, and that the instructions still take them.
     static func altText(image: URL) async {
         NSApp.setActivationPolicy(.accessory)

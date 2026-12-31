@@ -71,7 +71,7 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
 - Steps: sidebar outline with auto-numbering (1., 2., 2.1), indent ⌘] / outdent ⌘[, drag to
   reorder, delete with ⌘⌫ (Edit ▸ Undo brings it back), text above or below the image.
 - Markdown text with a Markdown menu (⌘B, ⌘I, ⌘E code, ⌘K link, ⌘⇧7 numbered list) and a preview.
-- Annotations: arrow, rectangle, ellipse, highlight, text, counter, blur, spotlight, crop. Counters
+- Annotations: arrow, rectangle, ellipse, highlight, text, counter, blur, spotlight, magnifier, crop. Counters
   renumber themselves, can start at any number, use 1/A/a styles, and pair with the step's
   numbered list. The right sidebar sets color, thickness, size, arrow style and ends, solid, dashed or dotted lines, fill, blur
   amount and shadow (size and direction, lower right by default) for the selected annotation,

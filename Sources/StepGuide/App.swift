@@ -10,6 +10,10 @@ struct StepGuideApp: App {
         // Headless check used during development:
         //   StepGuide --render-test <guide.stepguide> <output folder>
         let args = CommandLine.arguments
+        // The development checks take file names, which macOS would otherwise try to open as guides.
+        if args.contains(where: { $0.hasPrefix("--") }) {
+            UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
+        }
         if args.contains("--drag-benchmark") {
             MainActor.assumeIsolated { RenderTest.dragBenchmark() }
             exit(0)
@@ -125,6 +129,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         // Development: StepGuide --tour-check goes through the welcome window and the tour.
+        if let i = args.firstIndex(of: "--toolbar-test"), args.count > i + 2 {
+            let image = URL(fileURLWithPath: args[i + 1]), out = URL(fileURLWithPath: args[i + 2])
+            Task { @MainActor in
+                await AccessibilityCheck.toolbar(image: image, output: out)
+                fflush(stdout)
+                exit(0)
+            }
+            return
+        }
         if args.contains("--tour-check") {
             Task { @MainActor in
                 await AccessibilityCheck.tour()
