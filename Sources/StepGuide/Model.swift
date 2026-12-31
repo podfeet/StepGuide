@@ -114,6 +114,16 @@ enum ArrowHeads: String, Codable, CaseIterable {
     }
 }
 
+enum ArrowStyle: String, Codable, CaseIterable {
+    case standard, comic
+    var displayName: String {
+        switch self {
+        case .standard: "Standard"
+        case .comic: "Comic arrow"
+        }
+    }
+}
+
 /// Where a shadow falls. Light from the upper left (lower right) is the usual convention.
 enum ShadowDirection: String, Codable, CaseIterable {
     case lowerRight, below, lowerLeft, around
@@ -152,6 +162,9 @@ struct AnnotationStyle: Codable, Hashable {
     var shadowSizeValue: Double?
     var shadowDirectionValue: ShadowDirection?
     var dimmingValue: Int?
+    var arrowStyleValue: ArrowStyle?
+    /// A comic arrow has a thin tail that widens toward one head, whatever `arrowHeads` says.
+    var arrowStyle: ArrowStyle { get { arrowStyleValue ?? .standard } set { arrowStyleValue = newValue } }
     /// How dark a spotlight makes the rest of the picture, from 1 (slightly) to 9 (nearly black).
     var dimming: Int { get { dimmingValue ?? 5 } set { dimmingValue = min(9, max(1, newValue)) } }
     /// How far the shadow falls and how soft it is.

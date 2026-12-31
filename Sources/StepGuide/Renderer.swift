@@ -101,7 +101,9 @@ enum CanvasGeometry {
             let s = textSize(a)
             return CGRect(x: a.start.x, y: a.start.y, width: s.width + textPadding * 2, height: s.height + textPadding * 2)
         case .arrow:
-            return a.rect.insetBy(dx: -a.style.size / 2 - 2, dy: -a.style.size / 2 - 2)
+            let half = a.style.arrowStyle == .comic ? comicHalfWidths(width: a.style.lineWidth, headLength: a.style.size).head : 0
+            let room = max(a.style.size / 2, half) + 2
+            return a.rect.insetBy(dx: -room, dy: -room)
         default:
             return a.rect
         }
@@ -193,6 +195,27 @@ enum CanvasGeometry {
         }
         let m = max(abs(dx), abs(dy))
         return CGPoint(x: s.x + (dx < 0 ? -m : m), y: s.y + (dy < 0 ? -m : m))
+    }
+
+    /// Half the thickness of a comic arrow's tail, of its shaft at the head, and of the head.
+    static func comicHalfWidths(width w: CGFloat, headLength: CGFloat) -> (tail: CGFloat, neck: CGFloat, head: CGFloat) {
+        let neck = w * 0.8   // Wider than a standard arrow, to make up for the thin tail.
+        return (max(0.5, w * 0.1), neck, max(headLength * 0.6, neck * 1.8))
+    }
+
+    /// An arrow that starts thin and widens toward its head.
+    static func comicArrowPath(from s: CGPoint, to e: CGPoint, width w: CGFloat, head h: CGFloat) -> CGPath {
+        let len = hypot(e.x - s.x, e.y - s.y)
+        let path = CGMutablePath()
+        guard len > 0.5 else { return path }
+        let headLen = min(h, len * 0.8), neckX = len - headLen
+        let half = comicHalfWidths(width: w, headLength: headLen)
+        let top: [CGPoint] = [.init(x: 0, y: -half.tail), .init(x: neckX, y: -half.neck), .init(x: neckX, y: -half.head)]
+        let bottom = top.reversed().map { CGPoint(x: $0.x, y: -$0.y) }
+        path.addLines(between: top + [CGPoint(x: len, y: 0)] + bottom,
+                      transform: CGAffineTransform(translationX: s.x, y: s.y).rotated(by: atan2(e.y - s.y, e.x - s.x)))
+        path.closeSubpath()
+        return path
     }
 
     static func arrowPath(from s: CGPoint, to e: CGPoint, width w: CGFloat, head h: CGFloat, heads: ArrowHeads) -> CGPath {
@@ -320,8 +343,10 @@ struct CanvasRenderer {
     }
 
     private func drawArrow(_ a: Annotation, ctx: CGContext) {
-        let path = CanvasGeometry.arrowPath(from: a.start, to: a.end, width: a.style.lineWidth,
-                                            head: a.style.size, heads: a.style.arrowHeads)
+        let path = a.style.arrowStyle == .comic
+            ? CanvasGeometry.comicArrowPath(from: a.start, to: a.end, width: a.style.lineWidth, head: a.style.size)
+            : CanvasGeometry.arrowPath(from: a.start, to: a.end, width: a.style.lineWidth,
+                                       head: a.style.size, heads: a.style.arrowHeads)
         ctx.addPath(path)
         ctx.setFillColor(a.style.stroke.cgColor)
         ctx.fillPath()

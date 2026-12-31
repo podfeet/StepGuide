@@ -27,10 +27,15 @@ struct NewAnnotationStyleSection: View {
             switch kind {
             case .arrow:
                 ColorPicker("Color", selection: color(\.stroke), supportsOpacity: false)
+                Picker("Arrow style", selection: style(\.arrowStyle)) {
+                    ForEach(ArrowStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
                 LabeledSlider(title: "Thickness", value: style(\.lineWidth), range: 1...24)
                 LabeledSlider(title: "Head size", value: style(\.size), range: 6...60)
-                Picker("Heads", selection: style(\.arrowHeads)) {
-                    ForEach(ArrowHeads.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                if style(\.arrowStyle).wrappedValue == .standard {
+                    Picker("Heads", selection: style(\.arrowHeads)) {
+                        ForEach(ArrowHeads.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
                 }
                 shadowControls
             case .rectangle, .ellipse:

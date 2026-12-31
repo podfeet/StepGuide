@@ -116,10 +116,15 @@ struct AnnotationInspector: View {
             switch kind {
             case .arrow:
                 ColorPicker("Color", selection: colorBinding({ binding(\.style.stroke).wrappedValue }, { binding(\.style.stroke).wrappedValue = $0 }))
+                Picker("Arrow style", selection: binding(\.style.arrowStyle)) {
+                    ForEach(ArrowStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
                 LabeledSlider(title: "Thickness", value: binding(\.style.lineWidth), range: 1...24)
                 LabeledSlider(title: "Head size", value: binding(\.style.size), range: 6...60)
-                Picker("Heads", selection: binding(\.style.arrowHeads)) {
-                    ForEach(ArrowHeads.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                if binding(\.style.arrowStyle).wrappedValue == .standard {
+                    Picker("Heads", selection: binding(\.style.arrowHeads)) {
+                        ForEach(ArrowHeads.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
                 }
                 Toggle("Shadow", isOn: binding(\.style.shadow))
                 if a.style.shadow {

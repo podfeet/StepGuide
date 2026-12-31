@@ -93,6 +93,44 @@ enum RenderTest {
         print("OK")
     }
 
+    /// Checks the comic arrow's shape and that older guides still open, and draws some to look at.
+    static func arrowTest(output: URL) {
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        let path = CanvasGeometry.comicArrowPath(from: CGPoint(x: 0, y: 50), to: CGPoint(x: 200, y: 50), width: 10, head: 30)
+        func thickness(_ x: CGFloat) -> Int { stride(from: 0.0, to: 100, by: 0.25).filter { path.contains(CGPoint(x: x, y: $0)) }.count }
+        let along = [5.0, 50, 100, 165].map(thickness)
+        check("widens toward the head \(along)", along == along.sorted() && Set(along).count == 4)
+        check("head is wider than the shaft", thickness(172) > along[3])
+        check("ends at the point", abs(path.boundingBox.maxX - 200) < 0.01)
+
+        var style = AnnotationStyle.builtInDefault(for: .arrow)
+        let old = try? JSONEncoder().encode(style)
+        check("nothing new is saved for a standard arrow", old.map { !String(decoding: $0, as: UTF8.self).contains("arrowStyle") } == true)
+        check("older arrows open as standard", old.flatMap { try? JSONDecoder().decode(AnnotationStyle.self, from: $0) }?.arrowStyle == .standard)
+        style.arrowStyle = .comic
+        let saved = try? JSONEncoder().encode(style)
+        check("comic is saved", saved.flatMap { try? JSONDecoder().decode(AnnotationStyle.self, from: $0) }?.arrowStyle == .comic)
+
+        var step = Step()
+        step.canvas.size = CGSize(width: 720, height: 420)
+        for (row, look) in [(6.0, 24.0), (10, 34), (24, 24), (24, 60)].enumerated() {
+            for (column, kind) in ArrowStyle.allCases.enumerated() {
+                var s = AnnotationStyle.builtInDefault(for: .arrow)
+                s.lineWidth = look.0; s.size = look.1; s.arrowStyle = kind; s.shadow = row == 1
+                let x = 30 + Double(column) * 350, y = 80 + Double(row) * 95
+                let a = Annotation(kind: .arrow, start: CGPoint(x: x, y: y), end: CGPoint(x: x + 280, y: y - 40), style: s)
+                if kind == .comic {
+                    let drawn = CanvasGeometry.comicArrowPath(from: a.start, to: a.end, width: s.lineWidth, head: s.size).boundingBox
+                    check("fits its bounds, thickness \(Int(look.0)), head \(Int(look.1))", CanvasGeometry.bounds(of: a).contains(drawn))
+                }
+                step.canvas.annotations.append(a)
+            }
+        }
+        if let png = CanvasRenderer(step: step, images: [:]).pngData() { try? png.write(to: output) } else { check("draws", false) }
+        print(ok ? "OK" : "FAILED")
+    }
+
     /// Checks dragging every handle, with and without Shift.
     static func handleTest() {
         var ok = true
