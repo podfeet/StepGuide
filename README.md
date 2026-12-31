@@ -73,7 +73,7 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
 - Markdown text with a Markdown menu (⌘B, ⌘I, ⌘E code, ⌘K link, ⌘⇧7 numbered list) and a preview.
 - Annotations: arrow, rectangle, ellipse, highlight, text, counter, blur, spotlight, crop. Counters
   renumber themselves, can start at any number, use 1/A/a styles, and pair with the step's
-  numbered list. The right sidebar sets color, thickness, size, arrow style and ends, fill, blur
+  numbered list. The right sidebar sets color, thickness, size, arrow style and ends, solid, dashed or dotted lines, fill, blur
   amount and shadow (size and direction, lower right by default) for the selected annotation,
   or for the next one a tool draws. Text annotations are typed right on the image. Style
   presets, "use for new", and "apply to all".

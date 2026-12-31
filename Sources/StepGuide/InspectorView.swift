@@ -136,6 +136,9 @@ struct AnnotationInspector: View {
             case .rectangle, .ellipse:
                 ColorPicker("Border", selection: colorBinding({ binding(\.style.stroke).wrappedValue }, { binding(\.style.stroke).wrappedValue = $0 }), supportsOpacity: true)
                 LabeledSlider(title: "Thickness", value: binding(\.style.lineWidth), range: 0...20)
+                Picker("Line", selection: binding(\.style.lineStyle)) {
+                    ForEach(LineStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
                 if kind == .rectangle { LabeledSlider(title: "Corner radius", value: binding(\.style.cornerRadius), range: 0...40) }
                 Toggle("Fill", isOn: binding(\.style.filled))
                 if a.style.filled {

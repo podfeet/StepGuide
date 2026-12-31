@@ -197,6 +197,56 @@ enum CanvasGeometry {
         return CGPoint(x: s.x + (dx < 0 ? -m : m), y: s.y + (dy < 0 ? -m : m))
     }
 
+    /// The path and pattern for a dashed or dotted outline, in proportion to its thickness and
+    /// stretched slightly so a whole number fits. Dots are dashes with no length and round ends.
+    /// `count` is how many dashes or dots it has. Nil for a solid line.
+    static func dashedOutline(_ style: LineStyle, of r: CGRect, ellipse: Bool, cornerRadius: CGFloat,
+                              width w: CGFloat) -> (path: CGPath, lengths: [CGFloat], count: Int)? {
+        let dash: CGFloat, gap: CGFloat
+        switch style {
+        case .solid: return nil
+        case .dashed: dash = max(w * 3, 6); gap = max(w * 2, 4)
+        case .dotted: dash = 0; gap = max(w * 2, 3)
+        }
+        guard w > 0, r.width > 0, r.height > 0 else { return nil }
+        /// One dash and gap, stretched so a whole number of them fits in `length`.
+        func fitted(_ length: CGFloat) -> (n: Int, dash: CGFloat, gap: CGFloat) {
+            let n = max(1, Int((length / (dash + gap)).rounded()))
+            let k = length / CGFloat(n) / (dash + gap)
+            return (n, dash * k, gap * k)
+        }
+        if ellipse {
+            let a = r.width / 2, b = r.height / 2
+            let around = .pi * (3 * (a + b) - sqrt((3 * a + b) * (a + 3 * b)))   // Ramanujan's approximation.
+            let f = fitted(around)
+            return (CGPath(ellipseIn: r, transform: nil), [f.dash, f.gap], f.n)
+        }
+        // Each side is fitted by itself, from the middle of one corner to the middle of the next,
+        // starting and ending halfway through a dash. So every corner has a whole dash, or a dot.
+        let c = min(cornerRadius, r.width / 2, r.height / 2)
+        let corners = [CGPoint(x: r.minX + c, y: r.minY + c), CGPoint(x: r.maxX - c, y: r.minY + c),
+                       CGPoint(x: r.maxX - c, y: r.maxY - c), CGPoint(x: r.minX + c, y: r.maxY - c)]
+        let path = CGMutablePath()
+        let diagonal = c * CGFloat(0.5).squareRoot()
+        path.move(to: CGPoint(x: corners[0].x - diagonal, y: corners[0].y - diagonal))
+        // The fifth is the first again: the last dash carries on around the corner it started from.
+        for (n, corner) in (corners + [corners[0], corners[1]]).enumerated() {
+            guard c > 0 else { path.addLine(to: corner); continue }
+            let quarter = CGFloat.pi / 2, start = .pi + quarter * CGFloat(n)
+            path.addArc(center: corner, radius: c, startAngle: n == 0 ? start + quarter / 2 : start,
+                        endAngle: start + quarter, clockwise: false)
+        }
+        var lengths: [CGFloat] = [], count = 0, half: CGFloat = 0
+        for side in 0..<4 {
+            let f = fitted((side % 2 == 0 ? r.width : r.height) - 2 * c + .pi * c / 2)
+            for n in 0..<f.n { lengths += [n == 0 ? half + f.dash / 2 : f.dash, f.gap] }
+            half = f.dash / 2
+            count += f.n
+        }
+        lengths += [half + lengths[0], 100_000]   // Then nothing more.
+        return (path, lengths, count)
+    }
+
     /// Half the thickness of a comic arrow's tail, of its shaft at the head, and of the head.
     static func comicHalfWidths(width w: CGFloat, headLength: CGFloat) -> (tail: CGFloat, neck: CGFloat, head: CGFloat) {
         let neck = w * 0.8   // Wider than a standard arrow, to make up for the thin tail.
@@ -357,15 +407,23 @@ struct CanvasRenderer {
         let path = ellipse ? CGPath(ellipseIn: r, transform: nil)
             : CGPath(roundedRect: r, cornerWidth: min(a.style.cornerRadius, r.width / 2),
                      cornerHeight: min(a.style.cornerRadius, r.height / 2), transform: nil)
+        let dashed = CanvasGeometry.dashedOutline(a.style.lineStyle, of: r, ellipse: ellipse,
+                                                  cornerRadius: a.style.cornerRadius, width: a.style.lineWidth)
         if a.style.filled {
             ctx.addPath(path); ctx.setFillColor(a.style.fill.cgColor); ctx.fillPath()
             ctx.setShadow(offset: .zero, blur: 0, color: nil)
         }
         if a.style.lineWidth > 0 {
-            ctx.addPath(path)
+            ctx.addPath(dashed?.path ?? path)
             ctx.setStrokeColor(a.style.stroke.cgColor)
             ctx.setLineWidth(a.style.lineWidth)
+            if let dashed {
+                ctx.setLineDash(phase: 0, lengths: dashed.lengths)
+                ctx.setLineCap(a.style.lineStyle == .dotted ? .round : .butt)
+            }
             ctx.strokePath()
+            ctx.setLineDash(phase: 0, lengths: [])
+            ctx.setLineCap(.butt)
         }
     }
 

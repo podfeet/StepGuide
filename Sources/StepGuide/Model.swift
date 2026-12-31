@@ -124,6 +124,12 @@ enum ArrowStyle: String, Codable, CaseIterable {
     }
 }
 
+/// The outline of a rectangle or ellipse.
+enum LineStyle: String, Codable, CaseIterable {
+    case solid, dashed, dotted
+    var displayName: String { rawValue.capitalized }
+}
+
 /// Where a shadow falls. Light from the upper left (lower right) is the usual convention.
 enum ShadowDirection: String, Codable, CaseIterable {
     case lowerRight, below, lowerLeft, around
@@ -162,6 +168,8 @@ struct AnnotationStyle: Codable, Hashable {
     var shadowSizeValue: Double?
     var shadowDirectionValue: ShadowDirection?
     var dimmingValue: Int?
+    var lineStyleValue: LineStyle?
+    var lineStyle: LineStyle { get { lineStyleValue ?? .solid } set { lineStyleValue = newValue } }
     var arrowStyleValue: ArrowStyle?
     /// A comic arrow has a thin tail that widens toward one head, whatever `arrowHeads` says.
     var arrowStyle: ArrowStyle { get { arrowStyleValue ?? .standard } set { arrowStyleValue = newValue } }

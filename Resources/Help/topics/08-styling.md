@@ -7,7 +7,7 @@ Summary: The inspector sets each annotation's color, thickness, size, fill and s
 Select an annotation to change its style in the inspector. Which controls you see depends on the kind:
 
 - **Arrows:** color, thickness, head size, and heads at one end or both. Set **Arrow style** to **Comic arrow** for a thin tail that widens toward the head, which leads the eye to the point.
-- **Rectangles and ellipses:** border color and thickness, corner radius, and an optional fill.
+- **Rectangles and ellipses:** border color and thickness, a solid, dashed or dotted **Line**, and an optional fill. Rectangles also have a corner radius.
 - **Highlights:** color.
 - **Text:** color, font size, and an optional background.
 - **Counters:** fill, number and border colors, size and font size.

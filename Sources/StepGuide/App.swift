@@ -18,6 +18,11 @@ struct StepGuideApp: App {
             MainActor.assumeIsolated { RenderTest.shadowTest(output: URL(fileURLWithPath: args[i + 1])) }
             exit(0)
         }
+        if let i = args.firstIndex(of: "--line-test"), args.count > i + 1 {
+            let out = URL(fileURLWithPath: args[i + 1])
+            MainActor.assumeIsolated { RenderTest.lineTest(output: out) }
+            exit(0)
+        }
         if let i = args.firstIndex(of: "--arrow-test"), args.count > i + 1 {
             let out = URL(fileURLWithPath: args[i + 1])
             MainActor.assumeIsolated { RenderTest.arrowTest(output: out) }

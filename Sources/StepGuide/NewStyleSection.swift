@@ -41,6 +41,9 @@ struct NewAnnotationStyleSection: View {
             case .rectangle, .ellipse:
                 ColorPicker("Border", selection: color(\.stroke), supportsOpacity: true)
                 LabeledSlider(title: "Thickness", value: style(\.lineWidth), range: 0...20)
+                Picker("Line", selection: style(\.lineStyle)) {
+                    ForEach(LineStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
                 if kind == .rectangle { LabeledSlider(title: "Corner radius", value: style(\.cornerRadius), range: 0...40) }
                 Toggle("Fill", isOn: style(\.filled))
                 if style(\.filled).wrappedValue {

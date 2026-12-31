@@ -93,6 +93,65 @@ enum RenderTest {
         print("OK")
     }
 
+    /// Checks dashed and dotted outlines, and draws some to look at.
+    static func lineTest(output: URL) {
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        /// How many separate dashes or dots an outline is drawn with, from the drawing itself.
+        func pieces(_ kind: AnnotationKind, _ line: LineStyle, width: Double) -> Int {
+            var s = AnnotationStyle.builtInDefault(for: kind)
+            s.lineWidth = width; s.lineStyle = line; s.stroke = .black
+            var step = Step()
+            step.canvas.size = CGSize(width: 200, height: 140)
+            step.canvas.annotations = [Annotation(kind: kind, start: CGPoint(x: 20, y: 20), end: CGPoint(x: 180, y: 120), style: s)]
+            guard let png = CanvasRenderer(step: step, images: [:]).pngData(), let rep = NSBitmapImageRep(data: png) else { return -1 }
+            let w = rep.pixelsWide, h = rep.pixelsHigh
+            var ink = (0..<w * h).map { (rep.colorAt(x: $0 % w, y: $0 / w)?.usingColorSpace(.sRGB)?.redComponent ?? 1) < 0.5 }
+            var count = 0
+            for i in ink.indices where ink[i] {
+                count += 1
+                var stack = [i]; ink[i] = false
+                while let p = stack.popLast() {
+                    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)] {
+                        let x = p % w + dx, y = p / w + dy
+                        if x >= 0, y >= 0, x < w, y < h, ink[y * w + x] { ink[y * w + x] = false; stack.append(y * w + x) }
+                    }
+                }
+            }
+            return count
+        }
+        for kind in [AnnotationKind.rectangle, .ellipse] {
+            for width in [2.0, 4, 8] {
+                let r = CGRect(x: 20, y: 20, width: 160, height: 100)
+                for line in LineStyle.allCases {
+                    let expected = CanvasGeometry.dashedOutline(line, of: r, ellipse: kind == .ellipse, cornerRadius: 6, width: width)?.count ?? 1
+                    let found = pieces(kind, line, width: width)
+                    check("\(kind.displayName), \(line.displayName), thickness \(Int(width)): \(found) pieces, expected \(expected)", found == expected)
+                }
+            }
+        }
+        var style = AnnotationStyle.builtInDefault(for: .rectangle)
+        let old = try? JSONEncoder().encode(style)
+        check("nothing new is saved for a solid line", old.map { !String(decoding: $0, as: UTF8.self).contains("lineStyle") } == true)
+        check("older shapes open as solid", old.flatMap { try? JSONDecoder().decode(AnnotationStyle.self, from: $0) }?.lineStyle == .solid)
+        style.lineStyle = .dotted
+        let saved = try? JSONEncoder().encode(style)
+        check("dotted is saved", saved.flatMap { try? JSONDecoder().decode(AnnotationStyle.self, from: $0) }?.lineStyle == .dotted)
+
+        var step = Step()
+        step.canvas.size = CGSize(width: 760, height: 830)
+        for (row, look) in [(AnnotationKind.rectangle, 4.0), (.rectangle, 9), (.rectangle, 9), (.rectangle, 6), (.ellipse, 4), (.ellipse, 9)].enumerated() {
+            for (column, line) in LineStyle.allCases.enumerated() {
+                var s = AnnotationStyle.builtInDefault(for: look.0)
+                s.lineWidth = look.1; s.lineStyle = line; s.shadow = row == 1; s.cornerRadius = [6, 6, 0, 30, 0, 0][row]; s.filled = row == 3 || row == 5; s.fill = .yellow
+                let x = 30 + Double(column) * 245, y = 25 + Double(row) * 135
+                step.canvas.annotations.append(Annotation(kind: look.0, start: CGPoint(x: x, y: y), end: CGPoint(x: x + 200, y: y + 100), style: s))
+            }
+        }
+        if let png = CanvasRenderer(step: step, images: [:]).pngData() { try? png.write(to: output) } else { check("draws", false) }
+        print(ok ? "OK" : "FAILED")
+    }
+
     /// Checks the comic arrow's shape and that older guides still open, and draws some to look at.
     static func arrowTest(output: URL) {
         var ok = true
