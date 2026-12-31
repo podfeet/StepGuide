@@ -49,7 +49,7 @@ struct CanvasView: View {
     private enum DragMode {
         case create(UUID)
         case move(UUID, Annotation)
-        case resize(UUID, Int)
+        case resize(Annotation, Int)
         case moveImage(UUID, CGRect, [Annotation])
         /// Dragging an image's corner handle: original frame, which corner, annotations on it.
         case resizeImage(UUID, CGRect, Int, [Annotation])
@@ -331,7 +331,7 @@ struct CanvasView: View {
         // just-drawn arrow can be adjusted without switching to the Select tool.
         if editor.tool != .crop, let sel = c.annotations.first(where: { $0.id == editor.selectedAnnotationID }),
            let h = CanvasGeometry.handles(of: sel).firstIndex(where: { hypot($0.x - p.x, $0.y - p.y) <= 8 / z }) {
-            drag = .resize(sel.id, h)
+            drag = .resize(sel, h)
             draft = c
             return
         }
@@ -398,19 +398,23 @@ struct CanvasView: View {
     private func update(start: CGPoint, current: CGPoint) {
         guard var c = draft, let mode = drag else { return }
         let d = CGSize(width: current.x - start.x, height: current.y - start.y)
+        let shift = NSEvent.modifierFlags.contains(.shift)
         switch mode {
         case let .create(id):
             if let i = c.annotations.firstIndex(where: { $0.id == id }) {
                 if [.counter, .text].contains(c.annotations[i].kind) { c.annotations[i].start = current }
-                else { c.annotations[i].end = constrained(from: start, to: current, kind: c.annotations[i].kind) }
+                else { c.annotations[i].end = shift ? CanvasGeometry.constrained(from: start, to: current, kind: c.annotations[i].kind) : current }
             }
         case let .move(id, original):
             if let i = c.annotations.firstIndex(where: { $0.id == id }) {
                 var a = original; a.offset(by: d); c.annotations[i] = a
             }
-        case let .resize(id, h):
-            if let i = c.annotations.firstIndex(where: { $0.id == id }) {
-                CanvasGeometry.moveHandle(h, of: &c.annotations[i], to: current)
+        case let .resize(original, h):
+            // Always from the original, so the opposite corner stays put even when dragged past.
+            if let i = c.annotations.firstIndex(where: { $0.id == original.id }) {
+                var a = original
+                CanvasGeometry.moveHandle(h, of: &a, to: current, constrain: shift)
+                c.annotations[i] = a
             }
         case let .moveImage(id, frame, riders):
             if let i = c.images.firstIndex(where: { $0.id == id }) {
@@ -445,19 +449,6 @@ struct CanvasView: View {
         case .none: break
         }
         draft = c
-    }
-
-    /// Shift keeps arrows at 45° steps and boxes square.
-    private func constrained(from s: CGPoint, to p: CGPoint, kind: AnnotationKind) -> CGPoint {
-        guard NSEvent.modifierFlags.contains(.shift) else { return p }
-        let dx = p.x - s.x, dy = p.y - s.y
-        if kind == .arrow {
-            let angle = (atan2(dy, dx) / (.pi / 4)).rounded() * (.pi / 4)
-            let len = hypot(dx, dy)
-            return CGPoint(x: s.x + cos(angle) * len, y: s.y + sin(angle) * len)
-        }
-        let m = max(abs(dx), abs(dy))
-        return CGPoint(x: s.x + (dx < 0 ? -m : m), y: s.y + (dy < 0 ? -m : m))
     }
 
     /// A spotlight drawn past the edge stops at the edge, where its handles can be reached.
@@ -496,8 +487,8 @@ struct CanvasView: View {
                 editor.beginEditingText(id)
                 return
             }
-        case let .resize(id, _):
-            if let i = c.annotations.firstIndex(where: { $0.id == id }) { keepOnCanvas(&c.annotations[i], c) }
+        case let .resize(original, _):
+            if let i = c.annotations.firstIndex(where: { $0.id == original.id }) { keepOnCanvas(&c.annotations[i], c) }
         default:
             break
         }

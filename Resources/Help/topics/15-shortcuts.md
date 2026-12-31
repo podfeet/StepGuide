@@ -28,7 +28,7 @@ Summary: Every keyboard shortcut in StepGuide, in one place.
 ## Annotating
 
 - **V A R O H T N B S C**: Select, Arrow, Rectangle, Ellipse, Highlight, Text, Counter, Blur, Spotlight, Crop
-- **⇧ while drawing**: Square, circle, or straight or 45° arrow
+- **⇧ while drawing or resizing**: Square, circle, or straight or 45° arrow
 - **1 to 9**: Spotlight dimming, slight to dark
 - **Return**: Add the current tool's annotation, or edit selected text
 - **Tab, ⇧Tab**: Next or previous annotation, then out of the picture

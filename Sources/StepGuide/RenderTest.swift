@@ -93,6 +93,43 @@ enum RenderTest {
         print("OK")
     }
 
+    /// Checks dragging every handle, with and without Shift.
+    static func handleTest() {
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        func near(_ a: CGPoint, _ b: CGPoint) -> Bool { hypot(a.x - b.x, a.y - b.y) < 0.01 }
+        for kind in [AnnotationKind.rectangle, .ellipse, .highlight, .blur, .spotlight] {
+            let a = Annotation(kind: kind, start: CGPoint(x: 100, y: 100), end: CGPoint(x: 200, y: 160), style: .builtInDefault(for: kind))
+            for h in 0..<4 {
+                let handles = CanvasGeometry.handles(of: a), anchor = handles[3 - h]
+                // Outward, inward, and past the opposite corner.
+                for p in [CGPoint(x: handles[h].x + 13, y: handles[h].y - 31), CGPoint(x: 140, y: 125),
+                          CGPoint(x: 2 * anchor.x - handles[h].x, y: 2 * anchor.y - handles[h].y)] {
+                    var free = a, square = a
+                    CanvasGeometry.moveHandle(h, of: &free, to: p)
+                    CanvasGeometry.moveHandle(h, of: &square, to: p, constrain: true)
+                    let r = square.rect
+                    check("\(kind.displayName) corner \(h) to \(Int(p.x)), \(Int(p.y))",
+                          near(free.start, anchor) && near(free.end, p) && near(square.start, anchor)
+                          && abs(r.width - r.height) < 0.01 && abs(r.width - max(free.rect.width, free.rect.height)) < 0.01
+                          && (square.end.x < anchor.x) == (p.x < anchor.x) && (square.end.y < anchor.y) == (p.y < anchor.y))
+                }
+            }
+        }
+        let arrow = Annotation(kind: .arrow, start: CGPoint(x: 50, y: 50), end: CGPoint(x: 150, y: 90), style: .builtInDefault(for: .arrow))
+        for (p, end) in [(CGPoint(x: 150, y: 58), "level"), (CGPoint(x: 57, y: 150), "upright"), (CGPoint(x: 150, y: 140), "45°")] {
+            var a = arrow
+            CanvasGeometry.moveHandle(1, of: &a, to: p, constrain: true)
+            let dx = abs(a.end.x - 50), dy = abs(a.end.y - 50)
+            let right = end == "level" ? dy < 0.01 : end == "upright" ? dx < 0.01 : abs(dx - dy) < 0.01
+            check("arrow point, \(end)", right && near(a.start, arrow.start))
+        }
+        var tail = arrow
+        CanvasGeometry.moveHandle(0, of: &tail, to: CGPoint(x: 40, y: 95), constrain: true)
+        check("arrow tail, level, and its point stays put", abs(tail.start.y - 90) < 0.01 && near(tail.end, arrow.end))
+        print(ok ? "OK" : "FAILED")
+    }
+
     /// Checks moving annotations in front of and behind each other.
     static func layerTest() {
         var ok = true

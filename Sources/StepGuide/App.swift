@@ -18,6 +18,10 @@ struct StepGuideApp: App {
             MainActor.assumeIsolated { RenderTest.shadowTest(output: URL(fileURLWithPath: args[i + 1])) }
             exit(0)
         }
+        if args.contains("--handle-test") {
+            MainActor.assumeIsolated { RenderTest.handleTest() }
+            exit(0)
+        }
         if args.contains("--layer-test") {
             MainActor.assumeIsolated { RenderTest.layerTest() }
             exit(0)

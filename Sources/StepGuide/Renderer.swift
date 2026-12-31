@@ -168,15 +168,31 @@ enum CanvasGeometry {
         }
     }
 
-    static func moveHandle(_ index: Int, of a: inout Annotation, to p: CGPoint) {
+    /// Moves one handle to `p`. The other end, or the opposite corner, stays where it is.
+    /// `constrain` (Shift) keeps boxes square, ellipses round and arrows at 45° steps.
+    static func moveHandle(_ index: Int, of a: inout Annotation, to p: CGPoint, constrain: Bool = false) {
+        func target(from anchor: CGPoint) -> CGPoint { constrain ? constrained(from: anchor, to: p, kind: a.kind) : p }
         if a.kind == .arrow {
-            if index == 0 { a.start = p } else { a.end = p }
+            if index == 0 { a.start = target(from: a.end) } else { a.end = target(from: a.start) }
             return
         }
         let corners = handles(of: a)
         guard corners.indices.contains(index) else { return }
-        a.start = corners[3 - index]
-        a.end = p
+        let anchor = corners[3 - index]
+        a.end = target(from: anchor)
+        a.start = anchor
+    }
+
+    /// The point nearest `p` that makes an arrow a multiple of 45°, or anything else a square.
+    static func constrained(from s: CGPoint, to p: CGPoint, kind: AnnotationKind) -> CGPoint {
+        let dx = p.x - s.x, dy = p.y - s.y
+        if kind == .arrow {
+            let angle = (atan2(dy, dx) / (.pi / 4)).rounded() * (.pi / 4)
+            let len = hypot(dx, dy)
+            return CGPoint(x: s.x + cos(angle) * len, y: s.y + sin(angle) * len)
+        }
+        let m = max(abs(dx), abs(dy))
+        return CGPoint(x: s.x + (dx < 0 ? -m : m), y: s.y + (dy < 0 ? -m : m))
     }
 
     static func arrowPath(from s: CGPoint, to e: CGPoint, width w: CGFloat, head h: CGFloat, heads: ArrowHeads) -> CGPath {

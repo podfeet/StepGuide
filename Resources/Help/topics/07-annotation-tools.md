@@ -22,7 +22,7 @@ After you draw, the new annotation is selected, and you can drag its handles to 
 ## Changing an annotation
 
 - **Move:** drag it with any tool, or select it and press the arrow keys (hold ⇧ to move 10 points).
-- **Resize:** drag its handles, or press ⌥ with the arrow keys.
+- **Resize:** drag its handles, or press ⌥ with the arrow keys. Hold ⇧ Shift as you drag for a square, a circle or a straight arrow.
 - **Delete:** press Delete.
 - **Style:** change its color, size and shadow in the inspector. See [Styling Annotations](help:styling).
 
