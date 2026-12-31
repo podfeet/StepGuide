@@ -7,14 +7,14 @@ Summary: Draw arrows, boxes, ovals, highlights, text, numbered counters, blur an
 Choose a tool from the middle of the toolbar, or press its key. The keys work anywhere in the window except while you're typing. The tools appear when a step is selected, and each time you go to another step you start with **Select**.
 
 - **Select** (V): Select, move and resize pictures and annotations
-- **Arrow** (A): Drag from the arrow's tail to its point
-- **Rectangle** (R): Drag out a box
-- **Ellipse** (O): Drag out an oval
+- **Arrow** (A): Drag from the arrow's tail to its point. Hold ⇧ Shift for a straight or 45° arrow.
+- **Rectangle** (R): Drag out a box. Hold ⇧ Shift for a square.
+- **Ellipse** (O): Drag out an oval. Hold ⇧ Shift for a circle.
 - **Highlight** (H): Drag across text to highlight it, like a marker pen
 - **Text** (T): Click to place text, then type
 - **Counter** (N): Click to place a numbered circle: 1, 2, 3…
-- **Blur** (B): Drag across anything private to blur it
-- **Spotlight** (S): Drag around the part that matters to dim the rest of the picture
+- **Blur** (B): Drag across anything private to blur it. Hold ⇧ Shift for a square.
+- **Spotlight** (S): Drag around the part that matters to dim the rest of the picture. Hold ⇧ Shift for a square.
 - **Crop** (C): Drag across the part of the picture to keep
 
 After you draw, the new annotation is selected, and you can drag its handles to adjust it with any tool. You can also drag any annotation to move it without changing tools: the pointer becomes an open hand over one you can move. Rectangles, ellipses and spotlights are picked up by their outline, so you can still draw inside them. With the Text tool, click text to edit it, or drag it to move it.
