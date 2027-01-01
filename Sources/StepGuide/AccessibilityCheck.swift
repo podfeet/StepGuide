@@ -419,7 +419,8 @@ enum AccessibilityCheck {
         await pause(0.8)
         func field(_ view: NSView? = nil) -> NSTextField? {
             guard let view = view ?? window.contentView else { return nil }
-            if let f = view as? NSTextField, f.isEditable, f.placeholderString == "1.2 or a date" || f.placeholderAttributedString?.string == "1.2 or a date" { return f }
+            // The first field in the inspector, on the right.
+            if let f = view as? NSTextField, f.isEditable, f.convert(f.bounds, to: nil).minX > window.frame.width - 290 { return f }
             for v in view.subviews { if let f = field(v) { return f } }
             return nil
         }
@@ -432,6 +433,9 @@ enum AccessibilityCheck {
             check("Version: what's typed is saved in the guide", editor.doc.guide.version == "1.2")
         } else { check("Version: there's a field", false) }
         picture(output.map { $0.deletingLastPathComponent().appendingPathComponent("version.png") })
+        window.appearance = NSAppearance(named: .darkAqua)
+        await pause(0.5)
+        picture(output.map { $0.deletingLastPathComponent().appendingPathComponent("version-dark.png") })
         print(ok ? "OK" : "FAILED")
         window.close()
     }

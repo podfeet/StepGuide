@@ -379,10 +379,27 @@ struct StepInspector: View {
 
 struct DocumentInspector: View {
     @Bindable var editor: EditorState
+    @FocusState private var versionFocused: Bool
     var body: some View {
         Section("Guide") {
-            TextField("Version", text: editor.document.guide.version, prompt: Text("1.2 or a date"))
-                .help("Shown in the footer of PDF pages, and at the end of HTML and Markdown exports. Leave it empty for none.")
+            // A plain field in a form looks like the counts below it, not like something to type in.
+            LabeledContent("Version") {
+                TextField("Version", text: editor.document.guide.version)
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(Color.primary)
+                    .focused($versionFocused)
+                    .padding(.horizontal, 7).padding(.vertical, 4)
+                    // White (black in Dark Mode); the standard border is gray here, as if it's turned off.
+                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(versionFocused ? Color.accentColor : Color.secondary.opacity(0.4), lineWidth: versionFocused ? 2 : 1))
+                    .contentShape(Rectangle())
+                    .onTapGesture { versionFocused = true }   // The edges of the box count too.
+                    .frame(maxWidth: 150)
+            }
+            .help("Type a version number, a date or any words, such as 1.2, December 2026 or Draft 3. It appears in the footer of PDF pages and at the end of HTML and Markdown exports. If it starts with a number, “Version” is added in front. Leave it empty to show nothing.")
             Toggle("Number steps automatically", isOn: editor.document.guide.autoNumber)
             Toggle("Table of contents in exports", isOn: editor.document.guide.showsContents)
                 .help("Start PDF, HTML and Markdown exports with a list of links to the steps")
