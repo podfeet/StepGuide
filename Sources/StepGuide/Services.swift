@@ -420,6 +420,7 @@ final class CaptureRouter {
     func hotKeyPressed() {
         guard !isCapturing else { return }
         guard let editor = activeEditor else {
+            ActivityLog.write("shortcut pressed, no guide window")
             NSSound.beep()
             return
         }

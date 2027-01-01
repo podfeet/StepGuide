@@ -53,6 +53,8 @@ struct DocumentView: View {
         .onAppear {
             installToolKeyMonitor()
             CaptureRouter.shared.activeEditor = editor
+            ActivityLog.event("window opened", editor)
+            ActivityLog.compare(editor, "at opening")
             if document.guide.steps.isEmpty { editor.selectedStepID = EditorState.overviewID }
             if let id = Tour.pendingStepID, id == document.guide.steps.first?.id {
                 Tour.pendingStepID = nil
@@ -64,14 +66,18 @@ struct DocumentView: View {
             }
         }
         .onDisappear {
+            ActivityLog.event("window closed", editor)
             if let toolKeyMonitor { NSEvent.removeMonitor(toolKeyMonitor) }
             toolKeyMonitor = nil
         }
-        .onChange(of: fileURL) { editor.fileURL = fileURL }
-        .onChange(of: document.guide) { editor.documentDidChange() }
+        .onChange(of: fileURL) { editor.fileURL = fileURL; ActivityLog.event("file name or place changed (saved)", editor) }
+        .onChange(of: document.guide) { editor.documentDidChange(); ActivityLog.compare(editor, "document changed") }
         .onChange(of: document.images.count) { editor.documentDidChange() }
         .onChange(of: activeState) {
-            if activeState == .key { CaptureRouter.shared.activeEditor = editor }
+            if activeState == .key {
+                if CaptureRouter.shared.activeEditor !== editor { ActivityLog.event("another window's editor is now in use", editor) }
+                CaptureRouter.shared.activeEditor = editor
+            }
         }
     }
 

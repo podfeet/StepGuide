@@ -104,10 +104,12 @@ final class EditorState {
             set: { [weak self] new in
                 guard let self, let i = self.doc.guide.steps.firstIndex(where: { $0.id == id }) else { return }
                 self.document.wrappedValue.guide.steps[i] = new
+                ActivityLog.compare(self, "typed in step \(ActivityLog.short(id))")
             })
     }
 
-    func updateStep(_ body: (inout Step) -> Void) {
+    func updateStep(from caller: String = #function, _ body: (inout Step) -> Void) {
+        defer { ActivityLog.compare(self, caller) }
         guard let i = stepIndex else { return }
         var s = doc.guide.steps[i]
         body(&s)
@@ -125,7 +127,7 @@ final class EditorState {
         commitPendingTextEdit()
         // Another step starts with the Select tool, so a click in its image doesn't draw with
         // whatever tool was used last.
-        if id != selectedStepID { tool = .select }
+        if id != selectedStepID { tool = .select; ActivityLog.event("choosing step \(ActivityLog.short(id))", self) }
         selectedStepID = id
         selectedAnnotationID = nil
         selectedImageID = nil
@@ -154,6 +156,7 @@ final class EditorState {
     func deleteStep(_ id: UUID? = nil) {
         guard let id = id ?? selectedStepID, let i = doc.guide.steps.firstIndex(where: { $0.id == id }) else { return }
         document.wrappedValue.guide.steps.remove(at: i)
+        ActivityLog.compare(self, "deleteStep")
         let steps = doc.guide.steps
         select(step: steps.isEmpty ? Self.overviewID : steps[min(i, steps.count - 1)].id)
         announce("Step deleted. Command-Z undoes it.")
@@ -189,6 +192,7 @@ final class EditorState {
 
     func moveSteps(from: IndexSet, to: Int) {
         document.wrappedValue.guide.steps.move(fromOffsets: from, toOffset: to)
+        ActivityLog.compare(self, "moveSteps")
     }
 
     func swapMediaPosition() {
@@ -219,7 +223,8 @@ final class EditorState {
         if intent != .newStep, let target, target != selectedStepID, doc.guide.steps.contains(where: { $0.id == target }) {
             select(step: target)
         }
-        defer { endUndoStep() }
+        ActivityLog.event("picture arrived, \(intent), for \(ActivityLog.short(target))", self)
+        defer { endUndoStep(); ActivityLog.compare(self, "after \(intent)") }
         switch intent {
         case .newStep:
             addStep(image: shot)
@@ -264,9 +269,12 @@ final class EditorState {
         guard !router.isCapturing else { return }
         router.isCapturing = true
         let target = currentStep?.id
+        ActivityLog.compare(self, "before capture")
+        ActivityLog.event("capture began, \(intent)\(copies ? ", shortcut" : ""), StepGuide \(NSApp.isActive ? "in front" : "behind")", self)
         Task {
             let shot = await CaptureService.take(mode, delay)
             router.isCapturing = false
+            if shot == nil { ActivityLog.event("capture canceled", self) }
             if let shot {
                 if copies {
                     Self.clipboard.clearContents()

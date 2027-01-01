@@ -452,13 +452,15 @@ enum AccessibilityCheck {
         editor.receive(shot(0.5), intent: .newStep); await pause(0.2)
         let undo = window.undoManager
         var states = [[2, 5]]   // Steps added since, and pictures in the first step.
-        for _ in 1...4 {   // Each capture, and the alt text drafted for the last one.
+        var undone = 0
+        while states.count < 4, undone < 8 {   // Three captures, and any alt text drafted for them since.
+            undone += 1
             undo?.undo(); await pause(0.25)
             let now = [editor.doc.guide.steps.count - count, images(first)]
             if now != states.last { states.append(now) }
         }
         check("each Undo takes back one capture", states == [[2, 5], [1, 5], [0, 5], [0, 4]])
-        for _ in 1...4 { undo?.redo(); await pause(0.1) }
+        for _ in 0..<undone { undo?.redo(); await pause(0.1) }
         check("Redo brings them back", editor.doc.guide.steps.count == count + 2 && images(first) == 5)
         try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("add-image-test.stepguide"))
 
