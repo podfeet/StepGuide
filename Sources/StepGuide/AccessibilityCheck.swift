@@ -425,6 +425,24 @@ enum AccessibilityCheck {
             return nil
         }
         picture(output.map { $0.deletingLastPathComponent().appendingPathComponent("version-empty.png") })
+        /// Whether macOS has hover text waiting at this spot, and what it says. (Showing it takes the real pointer.)
+        func hoverText(at p: NSPoint, in view: NSView) -> String? {
+            if let tip = view.toolTip, view.convert(view.visibleRect, to: nil).contains(p),
+               view.trackingAreas.contains(where: { ($0.owner as? NSObject)?.className == "NSToolTipManager" }) { return tip }
+            for v in view.subviews { if let s = hoverText(at: p, in: v) { return s } }
+            return nil
+        }
+        if let content = window.contentView, let f = field() {
+            let box = f.convert(f.bounds, to: nil)
+            for (name, x) in [("the box", box.midX), ("its left edge", box.minX - 4), ("the word Version", window.frame.width - 230)] {
+                check("Version: hover text over \(name)", hoverText(at: NSPoint(x: x, y: box.midY), in: content)?.hasPrefix("Type a version number") == true)
+            }
+            // The hover text lies over the box, so make sure a click still gets through, even at the edge.
+            await send(.leftMouseDown, NSPoint(x: box.minX - 4, y: box.midY))
+            await send(.leftMouseUp, NSPoint(x: box.minX - 4, y: box.midY))
+            await pause(0.3)
+            check("Version: clicking the edge of the box starts typing", (window.firstResponder as? NSTextView)?.isFieldEditor == true)
+        }
         if let f = field(), window.makeFirstResponder(f), let text = window.firstResponder as? NSTextView {
             text.insertText("1.2", replacementRange: NSRange(location: NSNotFound, length: 0))
             await pause(0.4)

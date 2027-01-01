@@ -380,10 +380,11 @@ struct StepInspector: View {
 struct DocumentInspector: View {
     @Bindable var editor: EditorState
     @FocusState private var versionFocused: Bool
+    private static let versionHelp = "Type a version number, a date or any words, such as 1.2, December 2026 or Draft 3. It appears in the footer of PDF pages and at the end of HTML and Markdown exports. If it starts with a number, “Version” is added in front. Leave it empty to show nothing."
     var body: some View {
         Section("Guide") {
             // A plain field in a form looks like the counts below it, not like something to type in.
-            LabeledContent("Version") {
+            LabeledContent {
                 TextField("Version", text: editor.document.guide.version)
                     .labelsHidden()
                     .textFieldStyle(.plain)
@@ -397,9 +398,12 @@ struct DocumentInspector: View {
                         .strokeBorder(versionFocused ? Color.accentColor : Color.secondary.opacity(0.4), lineWidth: versionFocused ? 2 : 1))
                     .contentShape(Rectangle())
                     .onTapGesture { versionFocused = true }   // The edges of the box count too.
+                    .overlay(HoverText(Self.versionHelp))
+                    .accessibilityHint(Self.versionHelp)
                     .frame(maxWidth: 150)
+            } label: {
+                Text("Version").overlay(HoverText(Self.versionHelp))
             }
-            .help("Type a version number, a date or any words, such as 1.2, December 2026 or Draft 3. It appears in the footer of PDF pages and at the end of HTML and Markdown exports. If it starts with a number, “Version” is added in front. Leave it empty to show nothing.")
             Toggle("Number steps automatically", isOn: editor.document.guide.autoNumber)
             Toggle("Table of contents in exports", isOn: editor.document.guide.showsContents)
                 .help("Start PDF, HTML and Markdown exports with a list of links to the steps")
@@ -471,4 +475,14 @@ struct PlaceAtTextSheet: View {
         .frame(width: 440, height: 520)
         .onAppear { if let k = editor.tool.kind { kind = k } }
     }
+}
+
+/// Hover text for the places where `.help` shows nothing, such as a `LabeledContent` in a form.
+/// Use it as an overlay; clicks go through it.
+struct HoverText: NSViewRepresentable {
+    let text: String
+    init(_ text: String) { self.text = text }
+    final class PassThrough: NSView { override func hitTest(_ point: NSPoint) -> NSView? { nil } }
+    func makeNSView(context: Context) -> NSView { let v = PassThrough(); v.toolTip = text; return v }
+    func updateNSView(_ v: NSView, context: Context) { if v.toolTip != text { v.toolTip = text } }
 }
