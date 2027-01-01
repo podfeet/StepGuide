@@ -47,6 +47,8 @@ struct CanvasView: View {
     @Environment(\.displayScale) private var displayScale
 
     private enum DragMode {
+        /// Pressed with a shape's tool, but not dragged yet (the distance that counts as dragging).
+        case waiting(Annotation, CGFloat)
         case create(UUID)
         case move(UUID, Annotation)
         case resize(Annotation, Int)
@@ -387,6 +389,14 @@ struct CanvasView: View {
             }
             var a = Annotation(kind: kind, start: p, end: p, style: PresetStore.shared.style(for: kind))
             if kind == .text { a.text = "Text" }
+            // Only text and counters are added with a click. Everything else has to be dragged out.
+            guard kind == .text || kind == .counter else {
+                editor.selectedAnnotationID = nil
+                editor.selectedImageID = nil
+                drag = .waiting(a, 4 / z)
+                draft = c
+                return
+            }
             c.annotations.append(a)
             editor.selectedAnnotationID = a.id
             editor.selectedImageID = nil
@@ -396,8 +406,15 @@ struct CanvasView: View {
     }
 
     private func update(start: CGPoint, current: CGPoint) {
-        guard var c = draft, let mode = drag else { return }
+        guard var c = draft, var mode = drag else { return }
         let d = CGSize(width: current.x - start.x, height: current.y - start.y)
+        if case let .waiting(a, distance) = mode {
+            guard hypot(d.width, d.height) >= distance else { return }
+            c.annotations.append(a)
+            editor.selectedAnnotationID = a.id
+            mode = .create(a.id)
+            drag = mode
+        }
         let shift = NSEvent.modifierFlags.contains(.shift)
         switch mode {
         case let .create(id):
@@ -446,7 +463,7 @@ struct CanvasView: View {
         case .crop:
             drag = .crop(CGRect(x: min(start.x, current.x), y: min(start.y, current.y),
                                 width: abs(d.width), height: abs(d.height)))
-        case .none: break
+        case .waiting, .none: break
         }
         draft = c
     }
@@ -466,11 +483,10 @@ struct CanvasView: View {
         case let .create(id):
             guard let i = c.annotations.firstIndex(where: { $0.id == id }) else { return }
             var a = c.annotations[i]
-            if a.kind.isBoxed || a.kind == .arrow, hypot(current.x - start.x, current.y - start.y) < 4 {
-                // A plain click makes a default-sized shape.
-                if a.kind == .arrow { a.end = start; a.start = CGPoint(x: start.x - 80, y: start.y + 60) }
-                else if a.kind.isAlwaysEven { a.start = CGPoint(x: start.x - 60, y: start.y - 60); a.end = CGPoint(x: start.x + 60, y: start.y + 60) }
-                else { a.start = CGPoint(x: start.x - 60, y: start.y - 25); a.end = CGPoint(x: start.x + 60, y: start.y + 25) }
+            // Dragged out and back again: nothing to add.
+            if a.kind != .text, a.kind != .counter, hypot(current.x - start.x, current.y - start.y) < 4 {
+                editor.selectedAnnotationID = nil
+                return
             }
             keepOnCanvas(&a, c)
             c.annotations.remove(at: i)
@@ -480,7 +496,7 @@ struct CanvasView: View {
         case let .crop(r):
             editor.crop(to: r)
             return
-        case .none:
+        case .waiting, .none:
             return
         case let .move(id, original):
             // With the Text tool, a click on text (no drag) edits it, as it did before text could be moved.

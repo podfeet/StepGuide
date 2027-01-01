@@ -315,6 +315,78 @@ enum AccessibilityCheck {
         window.close()
     }
 
+    /// Clicks and drags on the picture with every tool, using real mouse events.
+    static func clicks() async {
+        NSApp.setActivationPolicy(.accessory)
+        await pause(1)
+        let file = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.items.contains { $0.title == "New Practice Guide" } }
+        if let file, let i = file.items.firstIndex(where: { $0.title == "New Practice Guide" }) { file.performActionForItem(at: i) }
+        await pause(2)
+        guard let editor = CaptureRouter.shared.activeEditor, let window = editor.window else { print("FAILED: no guide window"); return }
+        window.setFrame(NSRect(x: 60, y: 60, width: 1250, height: 800), display: true)
+        editor.select(step: editor.doc.guide.steps[0].id)
+        editor.updateStep { $0.canvas.annotations = [] }
+        await pause(1)
+        func canvas(_ e: Any, _ depth: Int = 0) -> NSRect? {
+            guard depth < 40, let o = e as? NSObject else { return nil }
+            func get(_ n: String) -> Any? { let s = NSSelectorFromString(n); return o.responds(to: s) ? o.perform(s)?.takeUnretainedValue() : nil }
+            if get("accessibilityRole") as? String == "AXGroup", get("accessibilityLabel") as? String == "Canvas" {
+                return (o.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue
+            }
+            let ordered = get("accessibilityChildrenInNavigationOrder") as? [Any]
+            for c in (ordered?.isEmpty == false ? ordered : get("accessibilityChildren") as? [Any]) ?? [] {
+                if let r = canvas(c, depth + 1) { return r }
+            }
+            return nil
+        }
+        guard let screen = canvas(window) else { print("FAILED: no canvas"); return }
+        // The first click in an inactive window only activates it. Act as if it's active, rather than
+        // taking the keyboard from whoever is using the Mac.
+        let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
+        for (c, name) in [(type(of: window) as AnyClass, "isKeyWindow"), (type(of: window), "isMainWindow"), (type(of: NSApp!), "isActive")] {
+            class_replaceMethod(c, NSSelectorFromString(name), imp_implementationWithBlock(yes), "B@:")
+        }
+        let r = window.convertFromScreen(screen)
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        func send(_ type: NSEvent.EventType, _ p: NSPoint) async {
+            if let e = NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { NSApp.sendEvent(e) }
+            await pause(0.06)
+        }
+        let from = NSPoint(x: r.midX - 60, y: r.midY + 20)
+        func drag(to ends: [CGSize]) async {
+            await send(.leftMouseDown, from)
+            for d in ends { await send(.leftMouseDragged, NSPoint(x: from.x + d.width, y: from.y - d.height)) }
+            let last = ends.last ?? .zero
+            await send(.leftMouseUp, NSPoint(x: from.x + last.width, y: from.y - last.height))
+            await pause(0.15)
+        }
+        var all: [Annotation] { editor.currentStep?.canvas.annotations ?? [] }
+        func clear() async { editor.commitPendingTextEdit(); editor.selectedAnnotationID = nil; editor.updateStep { $0.canvas.annotations = [] }; await pause(0.15) }
+        for tool in Tool.allCases {
+            guard let kind = tool.kind else { continue }
+            editor.tool = tool
+            await clear()
+            let clickAdds = kind == .text || kind == .counter
+            await drag(to: [])
+            check("\(tool.label): a click adds \(clickAdds ? "one" : "nothing")", all.count == (clickAdds ? 1 : 0))
+            await clear()
+            if !clickAdds {
+                await drag(to: [CGSize(width: 2, height: 1)])
+                check("\(tool.label): a slightly shaky click adds nothing", all.isEmpty && editor.selectedAnnotationID == nil)
+                await clear()
+                await drag(to: [CGSize(width: 40, height: 30), CGSize(width: 1, height: 0)])
+                check("\(tool.label): dragging out and back adds nothing", all.isEmpty && editor.selectedAnnotationID == nil)
+                await clear()
+            }
+            await drag(to: [CGSize(width: 2, height: 2), CGSize(width: 30, height: 20), CGSize(width: 90, height: 50)])
+            check("\(tool.label): a drag adds one, selected", all.count == 1 && all.first?.kind == kind && editor.selectedAnnotationID == all.first?.id)
+        }
+        print(ok ? "OK" : "FAILED")
+        window.close()
+    }
+
     /// Tab, Shift-Tab, Return and pasting in the alt text box, and that the instructions still take them.
     static func altText(image: URL) async {
         NSApp.setActivationPolicy(.accessory)

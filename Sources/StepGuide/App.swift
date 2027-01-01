@@ -138,6 +138,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        if args.contains("--click-test") {
+            Task { @MainActor in
+                await AccessibilityCheck.clicks()
+                exit(0)
+            }
+            return
+        }
         if args.contains("--tour-check") {
             Task { @MainActor in
                 await AccessibilityCheck.tour()
