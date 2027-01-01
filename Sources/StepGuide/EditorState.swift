@@ -213,7 +213,13 @@ final class EditorState {
         return PlacedImage(imageID: id, frame: CGRect(origin: origin, size: size))
     }
 
-    func receive(_ shot: CapturedImage, intent: CaptureIntent) {
+    /// - Parameter target: The step an added or replacement image is for: the one that was selected when
+    ///   the capture began, even if another is selected by now.
+    func receive(_ shot: CapturedImage, intent: CaptureIntent, target: UUID? = nil) {
+        if intent != .newStep, let target, target != selectedStepID, doc.guide.steps.contains(where: { $0.id == target }) {
+            select(step: target)
+        }
+        defer { endUndoStep() }
         switch intent {
         case .newStep:
             addStep(image: shot)
@@ -241,15 +247,32 @@ final class EditorState {
         }
     }
 
-    func capture(_ mode: CaptureMode, intent: CaptureIntent, delay: Int = 0) {
+    /// Makes the next change a separate Undo. Changes are grouped until macOS handles an event, and
+    /// several captures can arrive without one, so a single Undo would remove them all.
+    private func endUndoStep() {
+        guard let event = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
+                                             windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0) else { return }
+        NSApp.postEvent(event, atStart: false)
+    }
+
+    /// Where screenshots taken with the shortcut are copied. Tests use one of their own.
+    @ObservationIgnored static var clipboard = NSPasteboard.general
+
+    /// - Parameter copies: Also puts the screenshot on the clipboard, ready to paste in another app.
+    func capture(_ mode: CaptureMode, intent: CaptureIntent, delay: Int = 0, copies: Bool = false) {
         let router = CaptureRouter.shared
         guard !router.isCapturing else { return }
         router.isCapturing = true
+        let target = currentStep?.id
         Task {
-            let shot = await CaptureService.capture(mode: mode, delay: delay)
+            let shot = await CaptureService.take(mode, delay)
             router.isCapturing = false
             if let shot {
-                receive(shot, intent: intent)
+                if copies {
+                    Self.clipboard.clearContents()
+                    Self.clipboard.setData(shot.data, forType: .png)
+                }
+                receive(shot, intent: intent, target: target)
                 // Come forward to show the new step, even when the shortcut was pressed in
                 // another app (Settings can turn this off).
                 if UserDefaults.standard.object(forKey: "activateAfterCapture") as? Bool ?? true {

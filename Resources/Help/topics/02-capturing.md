@@ -14,6 +14,8 @@ Press **⌘⇧4** wherever you are, just like macOS's own screenshot shortcut:
 
 The screenshot becomes a new step after the one you're on, titled after the window you captured. StepGuide hides its own windows while you capture, then comes back to the front.
 
+A screenshot taken with the shortcut is also copied to the clipboard, so you can paste it into another app. It replaces whatever you copied before.
+
 > If ⌘⇧4 still takes a normal macOS screenshot, macOS is using that shortcut. Turn it off in **System Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ Screenshots**, or choose a different shortcut for StepGuide in [Settings](help:settings).
 
 ## Other ways to add a step

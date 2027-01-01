@@ -138,6 +138,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        if args.contains("--add-image-test") {
+            Task { @MainActor in
+                await AccessibilityCheck.addImage()
+                exit(0)
+            }
+            return
+        }
         if args.contains("--click-test") {
             Task { @MainActor in
                 await AccessibilityCheck.clicks(picture: args.last.flatMap { $0.hasSuffix(".png") ? URL(fileURLWithPath: $0) : nil })

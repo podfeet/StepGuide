@@ -39,6 +39,10 @@ struct CanvasView: View {
 
     @State private var draft: StepCanvas?
     @State private var drag: DragMode?
+    /// The step being dragged in and its canvas when the drag began. If either has changed since (a new
+    /// screenshot arrived, or another step was chosen), the drag is dropped rather than saved over it.
+    @State private var dragBase: DragBase?
+    @GestureState private var pressing = false
     @State private var hoveringMovable = false
     @FocusState private var focused: Bool
     @FocusState private var textEditorFocused: Bool
@@ -59,7 +63,12 @@ struct CanvasView: View {
         case none
     }
 
-    private var canvas: StepCanvas { draft ?? step.canvas }
+    private struct DragBase: Equatable { var step: UUID; var canvas: StepCanvas }
+
+    private var canvas: StepCanvas {
+        guard let draft, dragBase == DragBase(step: step.id, canvas: step.canvas) else { return step.canvas }
+        return draft
+    }
     private var zoom: CGFloat {
         guard canvas.size.width > 0 else { return 1 }
         return min(1, max(0.1, availableWidth / canvas.size.width))
@@ -102,6 +111,8 @@ struct CanvasView: View {
         .overlay(Rectangle().strokeBorder(focused ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: focused ? 2 : 1))
         .contentShape(Rectangle())
         .gesture(dragGesture(zoom: z))
+        // A drag that's interrupted never ends properly; don't leave its unfinished canvas behind.
+        .onChange(of: pressing) { if !pressing { draft = nil; drag = nil; dragBase = nil } }
         .onContinuousHover { phase in
             // An open hand over an annotation shows it can be dragged, whichever tool is chosen.
             guard case let .active(loc) = phase, editor.tool != .crop, drag == nil else {
@@ -305,6 +316,7 @@ struct CanvasView: View {
 
     private func dragGesture(zoom z: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($pressing) { _, pressing, _ in pressing = true }
             .onChanged { v in
                 let start = CGPoint(x: v.startLocation.x / z, y: v.startLocation.y / z)
                 let cur = CGPoint(x: v.location.x / z, y: v.location.y / z)
@@ -329,6 +341,7 @@ struct CanvasView: View {
         editor.commitPendingTextEdit()
         focused = true
         var c = editor.currentStep?.canvas ?? step.canvas
+        dragBase = DragBase(step: editor.currentStep?.id ?? step.id, canvas: c)
         // The handles of the selected annotation can be dragged whichever tool is chosen, so a
         // just-drawn arrow can be adjusted without switching to the Select tool.
         if editor.tool != .crop, let sel = c.annotations.first(where: { $0.id == editor.selectedAnnotationID }),
@@ -477,8 +490,9 @@ struct CanvasView: View {
     }
 
     private func finish(start: CGPoint, current: CGPoint) {
-        defer { draft = nil; drag = nil }
-        guard var c = draft, let mode = drag else { return }
+        defer { draft = nil; drag = nil; dragBase = nil }
+        guard var c = draft, let mode = drag, let now = editor.currentStep,
+              dragBase == DragBase(step: now.id, canvas: now.canvas) else { return }
         switch mode {
         case let .create(id):
             guard let i = c.annotations.firstIndex(where: { $0.id == id }) else { return }
@@ -511,7 +525,7 @@ struct CanvasView: View {
         }
         // The canvas grows or shrinks to fit what was moved.
         c.fitContent()
-        if c != step.canvas { editor.updateStep { $0.canvas = c } }
+        if c != now.canvas { editor.updateStep { $0.canvas = c } }
     }
 }
 

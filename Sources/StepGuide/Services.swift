@@ -194,6 +194,9 @@ enum CaptureService {
     static var includeCursor: Bool { UserDefaults.standard.bool(forKey: "includeCursor") }
     static var startInWindowMode: Bool { UserDefaults.standard.bool(forKey: "captureStartsInWindowMode") }
 
+    /// Takes a screenshot. Tests replace it with a made-up one.
+    static var take: (CaptureMode, Int) async -> CapturedImage? = { await capture(mode: $0, delay: $1) }
+
     static func capture(mode: CaptureMode, delay: Int) async -> CapturedImage? {
         // macOS ties Screen Recording permission to the app's code signature. Without it,
         // screencapture saves nothing, so say so instead of failing silently.
@@ -420,6 +423,6 @@ final class CaptureRouter {
             NSSound.beep()
             return
         }
-        editor.capture(.interactive, intent: .newStep)
+        editor.capture(.interactive, intent: .newStep, copies: true)
     }
 }

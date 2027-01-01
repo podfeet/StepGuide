@@ -315,6 +315,156 @@ enum AccessibilityCheck {
         window.close()
     }
 
+    /// Where the canvas is on screen.
+    private static func canvas(_ e: Any, _ depth: Int = 0) -> NSRect? {
+        guard depth < 40, let o = e as? NSObject else { return nil }
+        func get(_ n: String) -> Any? { let s = NSSelectorFromString(n); return o.responds(to: s) ? o.perform(s)?.takeUnretainedValue() : nil }
+        if get("accessibilityRole") as? String == "AXGroup", get("accessibilityLabel") as? String == "Canvas" {
+            return (o.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue
+        }
+        let ordered = get("accessibilityChildrenInNavigationOrder") as? [Any]
+        for c in (ordered?.isEmpty == false ? ordered : get("accessibilityChildren") as? [Any]) ?? [] {
+            if let r = canvas(c, depth + 1) { return r }
+        }
+        return nil
+    }
+
+    private static func actActive(_ window: NSWindow) {
+        // The first click in an inactive window only activates it. Act as if it's active, rather than
+        // taking the keyboard from whoever is using the Mac.
+        let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
+        for (c, name) in [(type(of: window) as AnyClass, "isKeyWindow"), (type(of: window), "isMainWindow"), (type(of: NSApp!), "isActive")] {
+            class_replaceMethod(c, NSSelectorFromString(name), imp_implementationWithBlock(yes), "B@:")
+        }
+    }
+
+    /// StepGuide --add-image-test: pictures added to a step stay in it, whatever happens next, in a real
+    /// document window that's saved along the way.
+    static func addImage() async {
+        setvbuf(stdout, nil, _IOLBF, 0)   // So a crash doesn't lose what came before it.
+        NSApp.setActivationPolicy(.accessory)
+        await pause(1)
+        let file = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.items.contains { $0.title == "New Practice Guide" } }
+        if let file, let i = file.items.firstIndex(where: { $0.title == "New Practice Guide" }) { file.performActionForItem(at: i) }
+        await pause(2)
+        guard let editor = CaptureRouter.shared.activeEditor, let window = editor.window else { print("FAILED: no guide window"); return }
+        window.setFrame(NSRect(x: 60, y: 60, width: 1250, height: 800), display: true)
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        func shot(_ gray: CGFloat, _ w: Int = 600, _ h: Int = 300) -> CapturedImage {
+            let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.setFillColor(CGColor(red: gray, green: 0.5, blue: 1 - gray, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            return CapturedImage(data: ImageStore.pngData(ctx.makeImage()!, dpi: 72)!, title: "New release")
+        }
+        func images(_ id: UUID) -> Int { editor.doc.guide.steps.first { $0.id == id }?.canvas.images.count ?? -1 }
+        /// As a capture does: the windows leave the screen and come back.
+        func capture(_ s: CapturedImage, _ intent: CaptureIntent) async {
+            let windows = NSApp.windows.filter(\.isVisible)
+            windows.forEach { $0.orderOut(nil) }
+            await pause(0.35)
+            windows.forEach { $0.orderFront(nil) }
+            editor.receive(s, intent: intent)
+            await pause(0.3)
+        }
+        UserDefaults.standard.register(defaults: ["activateAfterCapture": false])
+        func save() async {
+            guard let doc = NSDocumentController.shared.documents.first(where: { $0.windowControllers.contains { $0.window === window } }) else { check("found the document", false); return }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("add-image-test.stepguide")
+            let type = doc.fileType ?? "com.podfeet.stepguide.guide"
+            let error: Error? = await withCheckedContinuation { c in doc.save(to: url, ofType: type, for: .saveAsOperation) { c.resume(returning: $0) } }
+            check("saved", error == nil)
+            await pause(0.5)
+        }
+
+        // Capture, Add Image, several more captures, and back.
+        await capture(shot(0.1), .newStep)
+        let first = editor.selectedStepID!
+        await capture(shot(0.2), .addImage)
+        check("Add Image puts the picture in the step", images(first) == 2)
+        for i in 3...6 {
+            if i == 4 { await save() }
+            check("the window still has its editor", CaptureRouter.shared.activeEditor === editor)
+            await capture(shot(CGFloat(i) / 10), .newStep)
+        }
+        editor.select(step: first); await pause(0.5)
+        check("both pictures are there after four more captures and a save", images(first) == 2)
+
+        // The mouse is down on the canvas when a picture arrives.
+        actActive(window)
+        func send(_ type: NSEvent.EventType, _ p: NSPoint) async {
+            if let e = NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { NSApp.sendEvent(e) }
+            await pause(0.08)
+        }
+        guard let screen = canvas(window) else { print("FAILED: no canvas"); return }
+        let r = window.convertFromScreen(screen), p = NSPoint(x: r.midX, y: r.maxY - 40), q = NSPoint(x: p.x + 30, y: p.y - 10)
+        await send(.leftMouseDown, p); await send(.leftMouseUp, p); await pause(0.3)   // A first click, to select the picture.
+        let before = editor.currentStep!.canvas
+        await send(.leftMouseDown, p); await send(.leftMouseDragged, q); await send(.leftMouseUp, q); await pause(0.3)
+        check("dragging a picture moves it", editor.currentStep!.canvas != before)
+        editor.updateStep { $0.canvas = before }; await pause(0.3)
+        await send(.leftMouseDown, p); await send(.leftMouseDragged, q)
+        editor.receive(shot(0.7), intent: .addImage); await pause(0.3)
+        await send(.leftMouseUp, q); await pause(0.3)
+        check("a picture added during a drag stays", images(first) == 3)
+
+        editor.select(step: first); await pause(0.4)
+        await send(.leftMouseDown, p); await send(.leftMouseDragged, q)
+        let arriving = shot(0.8, 500, 200)
+        editor.receive(arriving, intent: .newStep); await pause(0.3)
+        let newest = editor.selectedStepID!
+        await send(.leftMouseDragged, p); await send(.leftMouseUp, p); await pause(0.3)
+        check("a new step that arrives during a drag keeps its own picture", images(newest) == 1 && editor.currentStep?.canvas.size == CGSize(width: 500, height: 200))
+        check("and the step being dragged in keeps its pictures", images(first) == 3)
+
+        // Another step is chosen during a drag.
+        let last = editor.doc.guide.steps.last!
+        editor.select(step: first); await pause(0.3)
+        await send(.leftMouseDown, p); await send(.leftMouseDragged, q)
+        editor.select(step: last.id); await pause(0.3)
+        await send(.leftMouseDragged, p); await send(.leftMouseUp, q); await pause(0.3)
+        check("choosing another step during a drag leaves its picture alone", editor.currentStep?.canvas == last.canvas)
+        check("and the first step's", images(first) == 3)
+
+        // The whole way through a capture, with made-up screenshots and a clipboard of its own.
+        let clipboard = NSPasteboard(name: NSPasteboard.Name("StepGuide test"))
+        clipboard.clearContents()
+        EditorState.clipboard = clipboard
+        let made = shot(0.9)
+        CaptureService.take = { _, _ in try? await Task.sleep(for: .milliseconds(300)); return made }
+        editor.select(step: first); await pause(0.3)
+        editor.capture(.interactive, intent: .addImage)
+        await pause(0.1); editor.select(step: EditorState.overviewID); await pause(0.7)
+        check("Add Image goes to the step it was started from", images(first) == 4 && editor.selectedStepID == first)
+        check("Add Image leaves the clipboard alone", clipboard.data(forType: .png) == nil)
+        var count = editor.doc.guide.steps.count
+        CaptureRouter.shared.hotKeyPressed(); await pause(0.8)
+        check("the shortcut adds a step", editor.doc.guide.steps.count == count + 1 && images(first) == 4)
+        check("and copies the screenshot", clipboard.data(forType: .png) == made.data)
+
+        // One Undo takes back one capture.
+        editor.select(step: first)
+        await pause(0.3)
+        editor.receive(shot(0.3), intent: .addImage); await pause(0.2)
+        count = editor.doc.guide.steps.count
+        editor.receive(shot(0.4), intent: .newStep); await pause(0.2)
+        editor.receive(shot(0.5), intent: .newStep); await pause(0.2)
+        let undo = window.undoManager
+        var states = [[2, 5]]   // Steps added since, and pictures in the first step.
+        for _ in 1...4 {   // Each capture, and the alt text drafted for the last one.
+            undo?.undo(); await pause(0.25)
+            let now = [editor.doc.guide.steps.count - count, images(first)]
+            if now != states.last { states.append(now) }
+        }
+        check("each Undo takes back one capture", states == [[2, 5], [1, 5], [0, 5], [0, 4]])
+        for _ in 1...4 { undo?.redo(); await pause(0.1) }
+        check("Redo brings them back", editor.doc.guide.steps.count == count + 2 && images(first) == 5)
+        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("add-image-test.stepguide"))
+
+        print(ok ? "OK" : "FAILED")
+    }
+
     /// Clicks and drags on the picture with every tool, using real mouse events.
     static func clicks(picture output: URL?) async {
         NSApp.setActivationPolicy(.accessory)
@@ -327,25 +477,8 @@ enum AccessibilityCheck {
         editor.select(step: editor.doc.guide.steps[0].id)
         editor.updateStep { $0.canvas.annotations = [] }
         await pause(1)
-        func canvas(_ e: Any, _ depth: Int = 0) -> NSRect? {
-            guard depth < 40, let o = e as? NSObject else { return nil }
-            func get(_ n: String) -> Any? { let s = NSSelectorFromString(n); return o.responds(to: s) ? o.perform(s)?.takeUnretainedValue() : nil }
-            if get("accessibilityRole") as? String == "AXGroup", get("accessibilityLabel") as? String == "Canvas" {
-                return (o.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue
-            }
-            let ordered = get("accessibilityChildrenInNavigationOrder") as? [Any]
-            for c in (ordered?.isEmpty == false ? ordered : get("accessibilityChildren") as? [Any]) ?? [] {
-                if let r = canvas(c, depth + 1) { return r }
-            }
-            return nil
-        }
         guard let screen = canvas(window) else { print("FAILED: no canvas"); return }
-        // The first click in an inactive window only activates it. Act as if it's active, rather than
-        // taking the keyboard from whoever is using the Mac.
-        let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
-        for (c, name) in [(type(of: window) as AnyClass, "isKeyWindow"), (type(of: window), "isMainWindow"), (type(of: NSApp!), "isActive")] {
-            class_replaceMethod(c, NSSelectorFromString(name), imp_implementationWithBlock(yes), "B@:")
-        }
+        actActive(window)
         let r = window.convertFromScreen(screen)
         var ok = true
         func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
