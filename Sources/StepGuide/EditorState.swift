@@ -316,7 +316,7 @@ final class EditorState {
         NSApp.postEvent(event, atStart: false)
     }
 
-    /// Where screenshots taken with the shortcut are copied. Tests use one of their own.
+    /// Where screenshots taken with the shortcut, and step images, are copied. Tests use one of their own.
     @ObservationIgnored static var clipboard = NSPasteboard.general
 
     /// - Parameter copies: Also puts the screenshot on the clipboard, ready to paste in another app.
@@ -774,10 +774,10 @@ final class EditorState {
     // MARK: Step image output
 
     func copyStepImage() {
+        commitPendingTextEdit()
         guard let step = currentStep, let png = CanvasRenderer(step: step, images: doc.images).pngData() else { NSSound.beep(); return }
-        let pb = NSPasteboard.general
-        pb.clearContents()
-        pb.setData(png, forType: .png)
+        Self.clipboard.clearContents()
+        Self.clipboard.setData(png, forType: .png)
         announce("Step image copied")
     }
 

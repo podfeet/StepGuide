@@ -10,6 +10,10 @@ Click **Add Image** under the step's picture (or choose **Step ▸ Add Image to 
 
 You can also drag an image file from Finder onto a step, either onto its picture or onto the empty box of a step that has none yet.
 
+## Copying the picture
+
+Right-click the picture and choose **Copy Image**, or click **Copy Image** under it. You get the whole picture as it looks in the step, with its annotations, ready to paste in another app.
+
 ## Arranging pictures
 
 - **Move:** select a picture with the Select tool (V) and drag it. Pictures can overlap; the step's canvas grows and shrinks to fit them.

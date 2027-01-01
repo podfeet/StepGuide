@@ -589,6 +589,7 @@ enum AccessibilityCheck {
 
     /// Clicks and drags on the picture with every tool, using real mouse events.
     static func clicks(picture output: URL?) async {
+        setvbuf(stdout, nil, _IOLBF, 0)
         NSApp.setActivationPolicy(.accessory)
         await pause(1)
         let file = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.items.contains { $0.title == "New Practice Guide" } }
@@ -668,6 +669,49 @@ enum AccessibilityCheck {
         await pause(0.4)
         check("Spotlight: it's gone", all.first?.style.lineWidth == 0)
         if let saved { PresetStore.shared.setDefault(saved, for: .spotlight) } else { PresetStore.shared.resetDefault(for: .spotlight) }
+
+        // Right-click and Control-click: Copy Image, whichever tool is chosen, and nothing drawn.
+        let clipboard = NSPasteboard(name: NSPasteboard.Name("StepGuide test"))
+        EditorState.clipboard = clipboard
+        var menu: [String] = []
+        let watcher = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
+            MainActor.assumeIsolated {
+                guard let m = note.object as? NSMenu else { return }
+                // Once it's really open; before that, closing it does nothing.
+                let choose = Timer(timeInterval: 0.1, repeats: false) { _ in
+                    MainActor.assumeIsolated {
+                        menu = m.items.map(\.title)
+                        m.cancelTrackingWithoutAnimation()
+                        if let i = m.items.firstIndex(where: { $0.title == "Copy Image" }) { m.performActionForItem(at: i) }
+                    }
+                }
+                RunLoop.main.add(choose, forMode: .common)
+            }
+        }
+        for tool in [Tool.select, .arrow, .counter, .text, .crop, .counter, .text] {
+            for control in [false, true] {
+                await clear()
+                editor.tool = tool
+                clipboard.clearContents()
+                menu = []
+                let before = editor.currentStep!.canvas
+                for type in control ? [NSEvent.EventType.leftMouseDown, .leftMouseUp] : [.rightMouseDown, .rightMouseUp] {
+                    if let e = NSEvent.mouseEvent(with: type, location: from, modifierFlags: control ? .control : [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) }
+                    await pause(0.25)
+                }
+                let expected = CanvasRenderer(step: editor.currentStep!, images: editor.doc.images).pngData()
+                check("\(tool.label): \(control ? "Control" : "right")-click copies the image", menu == ["Copy Image"] && expected != nil && clipboard.data(forType: .png) == expected)
+                check("\(tool.label): and changes nothing", editor.currentStep!.canvas == before && editor.tool == tool && editor.editingTextID == nil)
+            }
+        }
+        NotificationCenter.default.removeObserver(watcher)
+        // In this test's background window, the first click after a menu does nothing.
+        await send(.leftMouseDown, from); await send(.leftMouseUp, from)
+        editor.tool = .arrow
+        await clear()
+        await drag(to: [CGSize(width: 30, height: 20), CGSize(width: 90, height: 50)])
+        check("drawing still works afterward", all.count == 1)
 
         // The guide's version, typed in the Overview's inspector.
         editor.select(step: EditorState.overviewID)

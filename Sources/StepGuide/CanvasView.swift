@@ -30,6 +30,48 @@ private struct TabAnchorView: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
+/// The picture's right-click menu. The canvas's drag gesture gets Control-clicks first and swallowed every
+/// other one (with SwiftUI's own `contextMenu` too), so those are caught before they reach it.
+private struct CanvasMenu: NSViewRepresentable {
+    let editor: EditorState
+
+    final class MenuView: NSView {
+        var editor: EditorState?
+        private var monitor: Any?
+
+        /// Every click goes to the canvas, except those caught below.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] event in
+                guard let self, let window = self.window, event.window === window, window.attachedSheet == nil,
+                      event.type == .rightMouseDown || event.modifierFlags.contains(.control),
+                      self.editor?.editingTextID == nil,   // The text being typed has a menu of its own.
+                      window.contentLayoutRect.contains(event.locationInWindow),   // Not the toolbar over it.
+                      self.visibleRect.contains(self.convert(event.locationInWindow, from: nil)),
+                      let menu = self.menu(for: event) else { return event }
+                NSMenu.popUpContextMenu(menu, with: event, for: self)
+                return nil
+            }
+        }
+
+        override func menu(for event: NSEvent) -> NSMenu? {
+            let menu = NSMenu()
+            menu.addItem(withTitle: "Copy Image", action: #selector(copyImage), keyEquivalent: "").target = self
+            return menu
+        }
+
+        @objc private func copyImage() { editor?.copyStepImage() }
+    }
+
+    func makeNSView(context: Context) -> MenuView { MenuView() }
+    func updateNSView(_ view: MenuView, context: Context) { view.editor = editor }
+}
+
 /// The step's image canvas: draws with the shared renderer, handles mouse and keyboard editing,
 /// and exposes every annotation to VoiceOver as its own element.
 struct CanvasView: View {
@@ -111,6 +153,7 @@ struct CanvasView: View {
         .overlay(Rectangle().strokeBorder(focused ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: focused ? 2 : 1))
         .contentShape(Rectangle())
         .gesture(dragGesture(zoom: z))
+        .overlay { CanvasMenu(editor: editor).accessibilityHidden(true) }
         // A drag that's interrupted never ends properly; don't leave its unfinished canvas behind.
         .onChange(of: pressing) { if !pressing { draft = nil; drag = nil; dragBase = nil } }
         .onContinuousHover { phase in
