@@ -458,6 +458,21 @@ struct Guide: Codable, Equatable {
 
     private var draft: Bool?
 
+    private var versionText: String?
+
+    /// The guide's version as its author typed it: a number, a date or any words. Empty for none.
+    var version: String {
+        get { versionText ?? "" }
+        set { versionText = newValue.isEmpty ? nil : newValue }
+    }
+
+    /// The version as exports show it, or nil without one. A bare number gets the word "Version".
+    var versionLine: String? {
+        let v = version.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard let first = v.first else { return nil }
+        return first.isNumber ? "Version " + v : v
+    }
+
     /// Whether PDFs have DRAFT across every page.
     var isDraft: Bool {
         get { draft ?? false }

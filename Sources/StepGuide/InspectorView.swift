@@ -381,6 +381,8 @@ struct DocumentInspector: View {
     @Bindable var editor: EditorState
     var body: some View {
         Section("Guide") {
+            TextField("Version", text: editor.document.guide.version, prompt: Text("1.2 or a date"))
+                .help("Shown in the footer of PDF pages, and at the end of HTML and Markdown exports. Leave it empty for none.")
             Toggle("Number steps automatically", isOn: editor.document.guide.autoNumber)
             Toggle("Table of contents in exports", isOn: editor.document.guide.showsContents)
                 .help("Start PDF, HTML and Markdown exports with a list of links to the steps")

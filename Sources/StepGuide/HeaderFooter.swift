@@ -40,6 +40,8 @@ struct HeaderFooter: Codable, Equatable {
     var custom = Position.none
     var number = Position.footerRight
     var numberStyle = NumberStyle.plain
+    /// Where the guide's version goes. The version itself is saved in the guide.
+    var version = Position.footerLeft
     var icon = Position.none
     /// The first page has the guide's title banner, so the header normally starts on page 2.
     var headerOnFirstPage = false
@@ -63,6 +65,7 @@ struct HeaderFooter: Codable, Equatable {
         custom = (try? c.decode(Position.self, forKey: .custom)) ?? d.custom
         number = (try? c.decode(Position.self, forKey: .number)) ?? d.number
         numberStyle = (try? c.decode(NumberStyle.self, forKey: .numberStyle)) ?? d.numberStyle
+        version = (try? c.decode(Position.self, forKey: .version)) ?? d.version
         icon = (try? c.decode(Position.self, forKey: .icon)) ?? d.icon
         headerOnFirstPage = (try? c.decode(Bool.self, forKey: .headerOnFirstPage)) ?? d.headerOnFirstPage
         titleBlockColor = try? c.decode(RGBA.self, forKey: .titleBlockColor)
@@ -104,10 +107,10 @@ struct HeaderFooter: Codable, Equatable {
 
     /// Draws the header or the footer of one page, in a context whose origin is at the top left.
     @MainActor
-    func draw(_ band: [Position], midY: CGFloat, page: CGRect, margin: CGFloat, guideTitle: String,
+    func draw(_ band: [Position], midY: CGFloat, page: CGRect, margin: CGFloat, guideTitle: String, guideVersion: String?,
               pageNumber: Int, total: Int, icon iconImage: CGImage?, ctx: CGContext) {
         let width = page.width - margin * 2
-        let used = band.filter { !content(at: $0, guideTitle: guideTitle, pageNumber: pageNumber, total: total).isEmpty
+        let used = band.filter { !content(at: $0, guideTitle: guideTitle, guideVersion: guideVersion, pageNumber: pageNumber, total: total).isEmpty
                                  || (icon == $0 && iconImage != nil) }
         // Share the line so long text is cut short instead of running into its neighbor.
         let room = used.count <= 1 ? width : used.contains(band[1]) ? width / 3 - 8 : width / 2 - 8
@@ -120,7 +123,7 @@ struct HeaderFooter: Codable, Equatable {
             }
             let style = NSMutableParagraphStyle()
             style.lineBreakMode = .byTruncatingTail
-            let text = NSMutableAttributedString(attributedString: content(at: position, guideTitle: guideTitle, pageNumber: pageNumber, total: total))
+            let text = NSMutableAttributedString(attributedString: content(at: position, guideTitle: guideTitle, guideVersion: guideVersion, pageNumber: pageNumber, total: total))
             text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
             let gap: CGFloat = iconSize.width > 0 && text.length > 0 ? 6 : 0
             let natural = text.size()
@@ -147,7 +150,7 @@ struct HeaderFooter: Codable, Equatable {
     }
 
     /// The text in one place. Items that share a place are separated by dots.
-    private func content(at position: Position, guideTitle: String, pageNumber: Int, total: Int) -> NSAttributedString {
+    private func content(at position: Position, guideTitle: String, guideVersion: String?, pageNumber: Int, total: Int) -> NSAttributedString {
         let plain: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 9), .foregroundColor: NSColor.gray]
         var parts: [NSAttributedString] = []
         if title == position {
@@ -156,6 +159,7 @@ struct HeaderFooter: Codable, Equatable {
         }
         let own = customText.trimmingCharacters(in: .whitespacesAndNewlines)
         if custom == position, !own.isEmpty { parts.append(NSAttributedString(string: own, attributes: plain)) }
+        if version == position, let guideVersion { parts.append(NSAttributedString(string: guideVersion, attributes: plain)) }
         if number == position { parts.append(NSAttributedString(string: numberStyle.text(pageNumber, of: total), attributes: plain)) }
         let out = NSMutableAttributedString()
         for (i, p) in parts.enumerated() {
@@ -255,6 +259,9 @@ struct HeaderFooterControls: View {
                     ForEach(HeaderFooter.NumberStyle.allCases, id: \.self) { Text($0.text(1, of: 5)).tag($0) }
                 }
             }
+
+            positionPicker("Version", \.version)
+                .help("Shown when the guide has a version. To give it one, click the guide's name at the top of the sidebar and type it in the inspector.")
 
             positionPicker("Your own text", \.custom)
             if settings.custom != .none {

@@ -130,6 +130,11 @@ enum Exporter {
             let text = step.text.isEmpty ? "" : step.text.trimmingCharacters(in: .newlines) + "\n\n"
             md += step.mediaPosition == .textAbove ? text + image : image + text
         }
+        if let version = guide.versionLine {
+            // Escaped, so an underscore or asterisk in the version stays as it was typed.
+            let plain = version.map { "\\`*_[]<>&".contains($0) ? "\\\($0)" : String($0) }.joined()
+            md += "---\n\n*\(plain)*\n"
+        }
         try md.write(to: folder.appendingPathComponent("index.md"), atomically: true, encoding: .utf8)
     }
 
@@ -179,6 +184,7 @@ enum Exporter {
             body += section + "</section>\n"
         }
         body += "</main>"
+        if let version = guide.versionLine { body += "\n<footer>\(MarkdownParser.escapeHTML(version))</footer>" }
         return """
         <!DOCTYPE html>
         <html lang="en">
@@ -193,6 +199,7 @@ enum Exporter {
         header { border-bottom: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); margin-bottom: 28px; padding-bottom: 12px; }
         h1 { font-size: 2.1em; margin: 0 0 .3em; }
         .step h2, .step h3, .step h4 { color: var(--accent); margin: 1.6em 0 .5em; }
+        footer { border-top: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); margin-top: 40px; padding-top: 12px; font-size: .85em; color: var(--muted); }
         nav { border-bottom: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); margin-bottom: 28px; padding-bottom: 20px; }
         nav h2 { font-size: 1.3em; margin: 0 0 .5em; }
         nav ul { list-style: none; margin: 0; padding: 0; } nav ul ul { padding-left: 1.5em; }
@@ -330,7 +337,7 @@ enum Exporter {
         }
         func drawBand(_ band: [HeaderFooter.Position], midY: CGFloat) {
             if countOnly { return }
-            options.headerFooter.draw(band, midY: midY, page: page, margin: margin, guideTitle: titleText,
+            options.headerFooter.draw(band, midY: midY, page: page, margin: margin, guideTitle: titleText, guideVersion: guide.versionLine,
                                       pageNumber: pageNumber, total: totalPages, icon: icon, ctx: ctx)
         }
         func endPage() {

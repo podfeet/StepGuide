@@ -534,8 +534,49 @@ enum RenderTest {
             // PDF pages measure from the bottom: text over the 400-point picture is near the top.
             if textFirst != (p == .textAbove) || (y > 500) != (p == .textAbove) { print("FAILED: layout \(p), y \(y)"); ok = false }
         }
+        // The version: in PDF footers, and at the end of HTML and Markdown.
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        var v = GuideDocument()
+        v.guide.subject = "Version test"
+        v.images = doc.images
+        v.guide.steps = Array(doc.guide.steps.prefix(5))
+        func pages(_ hf: HeaderFooter) -> [String] {
+            let data = Exporter.pdf(v, options: .init(headerFooter: hf))
+            try? data.write(to: output.appendingPathComponent("version.pdf"))
+            guard let pdf = PDFDocument(data: data) else { return [] }
+            return (0..<pdf.pageCount).map { pdf.page(at: $0)?.string ?? "" }
+        }
+        func markdown() -> String {
+            let folder = output.appendingPathComponent("version-markdown")
+            try? Exporter.markdown(v, to: folder)
+            return (try? String(contentsOf: folder.appendingPathComponent("index.md"), encoding: .utf8)) ?? ""
+        }
+        let without = (try? JSONEncoder().encode(v.guide)) ?? Data()
+        check("no version to begin with", v.guide.versionLine == nil && !pages(.init()).contains { $0.contains("Version 1") }
+              && !Exporter.html(v).contains("<footer>") && !markdown().contains("---"))
+        check("guides without one are saved as before", !String(decoding: without, as: UTF8.self).contains("version\"") && !String(decoding: without, as: UTF8.self).contains("versionText"))
+        for (typed, shown) in [("1.2", "Version 1.2"), ("  3 ", "Version 3"), ("v1.2", "v1.2"), ("Draft 3", "Draft 3"), ("December 2026", "December 2026"), ("2026-12-31", "Version 2026-12-31")] {
+            v.guide.version = typed
+            check("\(typed) shows as \(shown)", v.guide.versionLine == shown)
+        }
+        v.guide.version = "   "
+        check("only spaces is none", v.guide.versionLine == nil)
+        v.guide.version = "1.2"
+        check("survives saving", (try? JSONEncoder().encode(v.guide)).flatMap { try? JSONDecoder().decode(Guide.self, from: $0) }?.version == "1.2")
+        let all = pages(.init())
+        check("on every one of \(all.count) PDF pages", all.count > 1 && all.allSatisfy { $0.contains("Version 1.2") })
+        var hidden = HeaderFooter(); hidden.version = .none
+        check("Don't show hides it", !pages(hidden).contains { $0.contains("Version 1.2") })
+        var shared = HeaderFooter(); shared.custom = .footerLeft; shared.customText = "example.com"
+        check("shares a place with your own text", pages(shared).allSatisfy { $0.contains("example.com  ·  Version 1.2") || $0.contains("example.com · Version 1.2") })
+        try? Exporter.html(v).write(to: output.appendingPathComponent("version.html"), atomically: true, encoding: .utf8)
+        check("last thing in HTML", Exporter.html(v).contains("</main>\n<footer>Version 1.2</footer>\n</body>"))
+        check("last thing in Markdown", markdown().hasSuffix("\n\n---\n\n*Version 1.2*\n"))
+        v.guide.version = "beta_2 <b> & *x*"
+        check("odd characters are kept as typed", Exporter.html(v).contains("<footer>beta_2 &lt;b&gt; &amp; *x*</footer>")
+              && markdown().hasSuffix("*beta\\_2 \\<b\\> \\& \\*x\\**\n"))
         if HeaderFooter.decode(full.encoded) != full { print("FAILED: settings don't survive saving"); ok = false }
-        if HeaderFooter.decode(Data("{\"number\":\"footerLeft\"}".utf8)).title != .headerLeft { print("FAILED: missing options"); ok = false }
+        if HeaderFooter.decode(Data("{\"number\":\"footerLeft\"}".utf8)).title != .headerLeft || HeaderFooter.decode(Data("{\"number\":\"footerRight\"}".utf8)).version != .footerLeft { print("FAILED: missing options"); ok = false }
         print(ok ? "OK" : "FAILED")
     }
 

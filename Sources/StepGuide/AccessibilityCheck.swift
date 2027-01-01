@@ -392,6 +392,13 @@ enum AccessibilityCheck {
         await drag(to: [CGSize(width: 30, height: 20), CGSize(width: 170, height: 90)])
         await pause(0.4)
         check("Spotlight: no border to begin with", all.first?.style.lineWidth == 0)
+        func picture(_ url: URL?) {
+            guard let url else { return }
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            p.arguments = ["-x", "-o", "-l\(window.windowNumber)", url.path]
+            try? p.run(); p.waitUntilExit()
+        }
         /// Clicks the first switch in the inspector, which is Border while a spotlight is selected.
         func clickSwitch(_ view: NSView? = nil) -> Bool {
             guard let view = view ?? window.contentView else { return false }
@@ -401,16 +408,30 @@ enum AccessibilityCheck {
         let pressed = clickSwitch()
         await pause(0.6)
         check("Spotlight: the Border switch adds one", pressed && all.first?.style.lineWidth == 4)
-        if let output {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            p.arguments = ["-x", "-o", "-l\(window.windowNumber)", output.path]
-            try? p.run(); p.waitUntilExit()
-        }
+        picture(output)
         check("Spotlight: and takes it away", clickSwitch())
         await pause(0.4)
         check("Spotlight: it's gone", all.first?.style.lineWidth == 0)
         if let saved { PresetStore.shared.setDefault(saved, for: .spotlight) } else { PresetStore.shared.resetDefault(for: .spotlight) }
+
+        // The guide's version, typed in the Overview's inspector.
+        editor.select(step: EditorState.overviewID)
+        await pause(0.8)
+        func field(_ view: NSView? = nil) -> NSTextField? {
+            guard let view = view ?? window.contentView else { return nil }
+            if let f = view as? NSTextField, f.isEditable, f.placeholderString == "1.2 or a date" || f.placeholderAttributedString?.string == "1.2 or a date" { return f }
+            for v in view.subviews { if let f = field(v) { return f } }
+            return nil
+        }
+        picture(output.map { $0.deletingLastPathComponent().appendingPathComponent("version-empty.png") })
+        if let f = field(), window.makeFirstResponder(f), let text = window.firstResponder as? NSTextView {
+            text.insertText("1.2", replacementRange: NSRange(location: NSNotFound, length: 0))
+            await pause(0.4)
+            window.makeFirstResponder(nil)
+            await pause(0.4)
+            check("Version: what's typed is saved in the guide", editor.doc.guide.version == "1.2")
+        } else { check("Version: there's a field", false) }
+        picture(output.map { $0.deletingLastPathComponent().appendingPathComponent("version.png") })
         print(ok ? "OK" : "FAILED")
         window.close()
     }

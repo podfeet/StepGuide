@@ -26,7 +26,7 @@ The color behind the guide's title on PDFs, and your logo. See [Exporting](help:
 
 ## PDF Header and Footer
 
-The title, page number, text and logo at the top and bottom of PDF pages. See [Exporting](help:exporting).
+The title, page number, version, text and logo at the top and bottom of PDF pages. See [Exporting](help:exporting).
 
 ## Editor
 

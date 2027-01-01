@@ -30,6 +30,14 @@ For a long guide, turn on **Table of contents** in the preview window, or select
 
 StepGuide saves this choice in the guide, so you can have a table of contents in one guide and not in another. Copy to Clipboard leaves it out, because links within an email often don't work.
 
+## Version number
+
+To show which version of a guide someone has, select **Overview** and type it in **Version** in the inspector. It appears at the bottom left of every PDF page, and as a small line at the end of HTML and Markdown exports.
+
+If it starts with a number, such as 1.2, StepGuide adds the word "Version" in front. Anything else appears as you typed it, such as **v1.2**, **Draft 3** or **December 2026**. Leave it empty to show nothing.
+
+StepGuide saves the version in the guide and doesn't change it for you, so update it when you revise the guide. To move it on PDF pages, or leave it out of them, use **Version** under Headers and footers, below. Copy to Clipboard doesn't include it.
+
 ## Drafts
 
 To show that a guide isn't finished, turn on **Mark as draft** in the PDF preview, or select **Overview** and turn on **Mark PDFs as a draft** in the inspector. PDFs then have a large, faint DRAFT across every page, and the word DRAFT above the title, where VoiceOver reads it. StepGuide saves this choice in the guide. Web pages, Markdown and Copy to Clipboard don't show it.
@@ -51,6 +59,7 @@ For each of these, choose a place (left, center or right, in the header or the f
 
 - **Guide title**
 - **Page number**, as 1, Page 1, 1 of 5, or Page 1 of 5
+- **Version**: the one you typed in the guide's inspector, if it has one
 - **Your own text**, such as your name or website
 - **Logo**: the picture you chose under Title Block
 

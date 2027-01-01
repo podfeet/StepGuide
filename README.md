@@ -86,7 +86,8 @@ another Mac are in [Signing and Notarizing.md](Signing%20and%20Notarizing.md).
   Markdown exports can start with a table of contents that links to each step; it's saved in the guide. PDFs can be
   marked as a draft (a faint DRAFT across every page, also saved in the guide), and their title block can have
   your own color and logo. PDF headers and footers can show the guide title, page
-  number (1, Page 1, 1 of 5, Page 1 of 5), your own text and the logo, each left, center or right.
+  number (1, Page 1, 1 of 5, Page 1 of 5), the guide's version, your own text and the logo, each left, center or
+  right. HTML and Markdown exports show the version in a small line at the end.
 
 - A welcome window at launch (until it's turned off) with a tour: bubbles that point out the
   parts of the window in a practice guide. `StepGuide --tour-check` goes through both.
@@ -130,7 +131,7 @@ Lists what VoiceOver is given, in order, at each stage of making a sample guide,
 build/StepGuide.app/Contents/MacOS/StepGuide --header-footer-test icon/StepGuide-G-macos.png /tmp/out
 ```
 
-Writes PDFs with different headers and footers and checks their page numbers.
+Writes PDFs with different headers and footers and checks their page numbers, and the guide's version in each kind of export.
 
 ```bash
 build/StepGuide.app/Contents/MacOS/StepGuide --contents-test /tmp/out
