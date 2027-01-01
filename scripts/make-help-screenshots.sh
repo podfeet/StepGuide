@@ -10,10 +10,12 @@ scripts/build-app.sh
 # hotKey*: show the standard ⌘⇧4 shortcut, whatever yours is (read-only; your setting is kept).
 # pdf*, export*: show the standard PDF settings, header and footer instead of yours ('<>' is
 # empty data, which means the defaults).
+# styleDefaults and the line's other settings: show the standard annotation styles, not yours.
 open -n -W build/StepGuide.app --args -ApplePersistenceIgnoreState YES \
   -hotKeyCode 21 -hotKeyModifiers 768 -hotKeyCharacter 4 \
   -pdfHeaderFooter '<>' -pdfHeaderFooterIcon '<>' -pdfLandscape NO \
   -pdfKeepStepsTogether YES \
+  -styleDefaults '<>' -presets '<>' -spotlightStyle '<>' -spotlightDimming 5 -magnifierStyle '<>' \
   -showWelcomeAtLaunch YES \
   --help-screenshots "$PWD/Resources/Help/images" "$@"
 scripts/build-app.sh >/dev/null   # Copy the new pictures into the app.

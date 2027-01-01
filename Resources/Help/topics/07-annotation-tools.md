@@ -43,6 +43,8 @@ Guides that use a spotlight need a version of StepGuide that has this tool; vers
 
 ## Magnifier
 
+![A magnifier over the capture shortcut, showing its keys larger inside a red circle.](images/magnifier.png)
+
 A magnifier enlarges the part of the picture at its center. In the inspector, set the **Magnification**, from 1.25 to 3 times, and the line around the circle: its color, thickness, and whether it's solid, dashed or dotted.
 
 The enlarged part covers a little of what's just around it, as a real magnifying glass does. If something under a magnifier is blurred, it stays blurred.

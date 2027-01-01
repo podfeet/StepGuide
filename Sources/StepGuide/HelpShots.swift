@@ -132,6 +132,17 @@ enum HelpShots {
         editor.updateStep { $0.canvas = withoutSpotlight }
         editor.documentDidChange()
 
+        // Likewise a magnifier, around the shortcut's keys (level with its name), without the arrow in the way.
+        editor.updateStep { $0.canvas.annotations.removeAll { $0.id == arrowID } }
+        let keysY = texts.first { $0.text.hasPrefix("Capture shortcut") }?.rect.midY ?? 133
+        editor.place(.magnifier, at: CGRect(x: size.width - 103, y: keysY - 12, width: 56, height: 24))
+        editor.documentDidChange()
+        await pause(1)
+        _ = await shot(window, "magnifier.png")
+        editor.clearCanvasSelection()
+        editor.updateStep { $0.canvas = withoutSpotlight }
+        editor.documentDidChange()
+
         editor.tool = .arrow
         await pause(1)
         if let full = await shot(window, "new-style.png") {
