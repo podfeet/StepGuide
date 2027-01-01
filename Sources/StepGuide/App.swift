@@ -140,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if args.contains("--click-test") {
             Task { @MainActor in
-                await AccessibilityCheck.clicks()
+                await AccessibilityCheck.clicks(picture: args.last.flatMap { $0.hasSuffix(".png") ? URL(fileURLWithPath: $0) : nil })
                 exit(0)
             }
             return

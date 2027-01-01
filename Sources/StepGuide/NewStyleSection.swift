@@ -69,6 +69,7 @@ struct NewAnnotationStyleSection: View {
                 LabeledSlider(title: "Block size", value: style(\.size), range: 4...40)
             case .spotlight:
                 DimmingSlider(editor: editor)
+                SpotlightBorderControls(style: style(\.self))
             case .magnifier:
                 MagnificationSlider(value: style(\.magnification))
                 ColorPicker("Line color", selection: color(\.stroke), supportsOpacity: false)
@@ -92,6 +93,29 @@ struct NewAnnotationStyleSection: View {
             LabeledSlider(title: "Shadow size", value: style(\.shadowSize), range: 1...20)
             Picker("Shadow direction", selection: style(\.shadowDirection)) {
                 ForEach(ShadowDirection.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+        }
+    }
+}
+
+/// A spotlight's border: the same choices as a rectangle's. It has none until this is turned on.
+struct SpotlightBorderControls: View {
+    @Binding var style: AnnotationStyle
+    var body: some View {
+        Toggle("Border", isOn: Binding(get: { style.lineWidth > 0 }, set: { style.lineWidth = $0 ? 4 : 0 }))
+        if style.lineWidth > 0 {
+            ColorPicker("Border color", selection: Binding(get: { style.stroke.color }, set: { style.stroke = RGBA($0) }), supportsOpacity: true)
+            LabeledSlider(title: "Thickness", value: $style.lineWidth, range: 1...20)
+            Picker("Line", selection: $style.lineStyle) {
+                ForEach(LineStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            LabeledSlider(title: "Corner radius", value: $style.cornerRadius, range: 0...40)
+            Toggle("Shadow", isOn: $style.shadow)
+            if style.shadow {
+                LabeledSlider(title: "Shadow size", value: $style.shadowSize, range: 1...20)
+                Picker("Shadow direction", selection: $style.shadowDirection) {
+                    ForEach(ShadowDirection.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
             }
         }
     }

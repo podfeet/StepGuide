@@ -452,6 +452,34 @@ enum RenderTest {
         check("VoiceOver description", AnnotationDescriber.describe(canvas.annotations[0], step: guide.guide.steps[0], texts: []).hasSuffix("dimming 2 of 9"))
         let saved = UserDefaults.standard.data(forKey: "styleDefaults") ?? Data()
         check("version 0.5 can still read the saved styles", !String(decoding: saved, as: UTF8.self).contains("spotlight"))
+        // The border. Everything is measured in the exported picture.
+        func style(_ change: (inout AnnotationStyle) -> Void) { editor.updateStep { change(&$0.canvas.annotations[0].style) } }
+        editor.updateStep { $0.canvas.annotations = [spotlight(CGRect(x: 50, y: 30, width: 40, height: 40))]; $0.canvas.dimming = 5 }
+        check("no border to begin with", near(pixel(50, 50).g, 1) && near(pixel(51, 31).g, 1) && near(pixel(48, 50).g, 0.5))
+        style { $0.lineWidth = 4; $0.stroke = .red; $0.cornerRadius = 0 }
+        check("a red border around it", pixel(49, 50).g < 0.3 && pixel(51, 50).g < 0.3 && pixel(70, 30).g < 0.3)
+        check("inside still lit, outside still dimmed", near(pixel(70, 50).g, 1) && near(pixel(150, 60).g, 0.5))
+        check("its corner is square", pixel(50, 30).g < 0.3)
+        style { $0.cornerRadius = 15 }
+        check("rounded, with the dimming outside the round corner", near(pixel(50, 30).g, 0.5))
+        style { $0.cornerRadius = 0; $0.lineStyle = .dashed }
+        let along = (34...66).map { pixel(50, $0).g }
+        check("dashed has gaps", along.contains { $0 < 0.3 } && along.contains { $0 > 0.9 })
+        style { $0.lineStyle = .solid; $0.stroke = .white; $0.shadow = true; $0.shadowSize = 8 }
+        check("a shadow darkens beside it", pixel(95, 50).g < 0.47)
+        style { $0.shadow = false; $0.stroke = .red }
+        editor.updateStep { $0.canvas.annotations[0].start = CGPoint(x: -30, y: -30); $0.canvas.fitContent() }
+        check("at the edge its whole thickness shows, and the canvas doesn't grow",
+              canvas.size == CGSize(width: 220, height: 120) && pixel(0, 20).g < 0.3 && pixel(3, 20).g < 0.3 && pixel(20, 0).g < 0.3)
+        var second = spotlight(CGRect(x: 80, y: 40, width: 40, height: 20))
+        second.style = canvas.annotations[0].style
+        editor.updateStep { $0.canvas.annotations[0].start = CGPoint(x: 50, y: 30); $0.canvas.annotations.append(second) }
+        check("overlapping spotlights both keep their borders", pixel(90, 50).g < 0.3 && pixel(80, 50).g < 0.3)
+        check("VoiceOver says there's a border", AnnotationDescriber.describe(canvas.annotations[0], step: guide.guide.steps[0], texts: []).hasSuffix("dimming 5 of 9, red border"))
+        PresetStore.shared.setDefault(canvas.annotations[0].style, for: .spotlight)
+        check("the next launch keeps the border", PresetStore().style(for: .spotlight) == canvas.annotations[0].style)
+        check("version 0.5 can still read the saved styles then too",
+              !String(decoding: UserDefaults.standard.data(forKey: "styleDefaults") ?? Data(), as: UTF8.self).contains("spotlight"))
         let back = (try? JSONEncoder().encode(guide.guide)).flatMap { try? JSONDecoder().decode(Guide.self, from: $0) }
         check("survives saving", back == guide.guide)
     }

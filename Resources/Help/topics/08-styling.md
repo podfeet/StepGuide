@@ -12,7 +12,7 @@ Select an annotation to change its style in the inspector. Which controls you se
 - **Text:** color, font size, and an optional background.
 - **Counters:** fill, number and border colors, size and font size.
 - **Blur:** block size. Bigger blocks hide more.
-- **Spotlights:** dimming, from 1 (slight) to 9 (dark).
+- **Spotlights:** dimming, from 1 (slight) to 9 (dark), and an optional **Border** with a color, thickness, solid, dashed or dotted **Line**, corner radius and shadow.
 - **Magnifiers:** magnification, and the color, thickness and kind of line around them.
 
 ## Shadows

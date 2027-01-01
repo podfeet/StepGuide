@@ -316,7 +316,7 @@ enum AccessibilityCheck {
     }
 
     /// Clicks and drags on the picture with every tool, using real mouse events.
-    static func clicks() async {
+    static func clicks(picture output: URL?) async {
         NSApp.setActivationPolicy(.accessory)
         await pause(1)
         let file = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.items.contains { $0.title == "New Practice Guide" } }
@@ -383,6 +383,34 @@ enum AccessibilityCheck {
             await drag(to: [CGSize(width: 2, height: 2), CGSize(width: 30, height: 20), CGSize(width: 90, height: 50)])
             check("\(tool.label): a drag adds one, selected", all.count == 1 && all.first?.kind == kind && editor.selectedAnnotationID == all.first?.id)
         }
+
+        // The spotlight's border, through the inspector's own switch.
+        let saved = PresetStore.shared.defaults[.spotlight]
+        PresetStore.shared.resetDefault(for: .spotlight)
+        editor.tool = .spotlight
+        await clear()
+        await drag(to: [CGSize(width: 30, height: 20), CGSize(width: 170, height: 90)])
+        await pause(0.4)
+        check("Spotlight: no border to begin with", all.first?.style.lineWidth == 0)
+        /// Clicks the first switch in the inspector, which is Border while a spotlight is selected.
+        func clickSwitch(_ view: NSView? = nil) -> Bool {
+            guard let view = view ?? window.contentView else { return false }
+            if let s = view as? NSSwitch { s.performClick(nil); return true }
+            return view.subviews.contains { clickSwitch($0) }
+        }
+        let pressed = clickSwitch()
+        await pause(0.6)
+        check("Spotlight: the Border switch adds one", pressed && all.first?.style.lineWidth == 4)
+        if let output {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            p.arguments = ["-x", "-o", "-l\(window.windowNumber)", output.path]
+            try? p.run(); p.waitUntilExit()
+        }
+        check("Spotlight: and takes it away", clickSwitch())
+        await pause(0.4)
+        check("Spotlight: it's gone", all.first?.style.lineWidth == 0)
+        if let saved { PresetStore.shared.setDefault(saved, for: .spotlight) } else { PresetStore.shared.resetDefault(for: .spotlight) }
         print(ok ? "OK" : "FAILED")
         window.close()
     }

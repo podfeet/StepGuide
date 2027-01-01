@@ -201,6 +201,10 @@ struct AnnotationInspector: View {
                 LabeledSlider(title: "Block size", value: binding(\.style.size), range: 4...40)
             case .spotlight:
                 DimmingSlider(editor: editor)
+                SpotlightBorderControls(style: binding(\.style))
+                if (editor.currentStep?.canvas.annotations.filter { $0.kind == .spotlight }.count ?? 0) > 1 {
+                    Button("Apply This Style to All in Step") { editor.applyStyleToAll(a.style, kind: kind, wholeDocument: false) }
+                }
             case .magnifier:
                 MagnificationSlider(value: binding(\.style.magnification))
                 ColorPicker("Line color", selection: colorBinding({ binding(\.style.stroke).wrappedValue }, { binding(\.style.stroke).wrappedValue = $0 }))
@@ -231,7 +235,7 @@ struct AnnotationInspector: View {
             }
         }
 
-        // A spotlight has only its dimming, so presets would add nothing. Saving one for a magnifier
+        // A preset's dimming could differ from the step's other spotlights. Saving one for a magnifier
         // would make version 0.8 lose every preset, since it doesn't know the kind.
         if kind != .spotlight, kind != .magnifier {
             Section("Presets") {

@@ -118,7 +118,7 @@ enum AnnotationDescriber {
             return "Text callout “\(a.text)”, \(region(center, in: size))"
         case .spotlight:
             let inside = containedText(in: a.rect, texts: texts)
-            return "Spotlight\(inside.map { " on “\($0)”" } ?? ", \(region(center, in: size))"), dimming \(a.style.dimming) of 9"
+            return "Spotlight\(inside.map { " on “\($0)”" } ?? ", \(region(center, in: size))"), dimming \(a.style.dimming) of 9\(a.style.lineWidth > 0 ? ", \(a.style.stroke.name) border" : "")"
         case .magnifier:
             let inside = containedText(in: a.rect, texts: texts)
             return "Magnifier\(inside.map { " on “\($0)”" } ?? ", \(region(center, in: size))"), \(a.style.magnification.formatted()) times"
@@ -151,6 +151,7 @@ final class PresetStore {
         let d = UserDefaults.standard
         if let data = d.data(forKey: "presets"), let p = try? JSONDecoder().decode([StylePreset].self, from: data) { presets = p }
         if let data = d.data(forKey: "styleDefaults"), let p = try? JSONDecoder().decode([AnnotationKind: AnnotationStyle].self, from: data) { defaults = p }
+        if let data = d.data(forKey: "spotlightStyle") { defaults[.spotlight] = try? JSONDecoder().decode(AnnotationStyle.self, from: data) }
         if let n = d.object(forKey: "spotlightDimming") as? Int { defaults[.spotlight, default: .builtInDefault(for: .spotlight)].dimming = n }
         if let data = d.data(forKey: "magnifierStyle") { defaults[.magnifier] = try? JSONDecoder().decode(AnnotationStyle.self, from: data) }
     }
@@ -160,7 +161,8 @@ final class PresetStore {
         // Kept apart from the others: older versions can't read styles that include a kind they don't
         // know, and would lose all of them.
         UserDefaults.standard.set(try? JSONEncoder().encode(defaults.filter { ![.spotlight, .magnifier].contains($0.key) }), forKey: "styleDefaults")
-        UserDefaults.standard.set(defaults[.spotlight]?.dimming, forKey: "spotlightDimming")
+        UserDefaults.standard.set(defaults[.spotlight]?.dimming, forKey: "spotlightDimming")   // For 0.8 and older.
+        UserDefaults.standard.set(defaults[.spotlight].flatMap { try? JSONEncoder().encode($0) }, forKey: "spotlightStyle")
         UserDefaults.standard.set(defaults[.magnifier].flatMap { try? JSONEncoder().encode($0) }, forKey: "magnifierStyle")
     }
 

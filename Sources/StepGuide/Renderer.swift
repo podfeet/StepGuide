@@ -435,10 +435,7 @@ struct CanvasRenderer {
     }
 
     private func drawBox(_ a: Annotation, ctx: CGContext, ellipse: Bool) {
-        let r = a.rect
-        let path = ellipse ? CGPath(ellipseIn: r, transform: nil)
-            : CGPath(roundedRect: r, cornerWidth: min(a.style.cornerRadius, r.width / 2),
-                     cornerHeight: min(a.style.cornerRadius, r.height / 2), transform: nil)
+        let path = ellipse ? CGPath(ellipseIn: a.rect, transform: nil) : Self.boxPath(a)
         if a.style.filled {
             ctx.addPath(path); ctx.setFillColor(a.style.fill.cgColor); ctx.fillPath()
             ctx.setShadow(offset: .zero, blur: 0, color: nil)
@@ -514,9 +511,37 @@ struct CanvasRenderer {
         ctx.setFillColor(CGColor(gray: 0, alpha: 1))
         ctx.fill(CGRect(origin: .zero, size: canvas.size))
         ctx.setBlendMode(.clear)
-        for a in canvas.annotations where a.kind == .spotlight { ctx.fill(a.rect) }
+        let spotlights = canvas.annotations.filter { $0.kind == .spotlight }.map(bordered)
+        for a in spotlights {
+            if a.style.lineWidth > 0 { ctx.addPath(Self.boxPath(a)); ctx.fillPath() } else { ctx.fill(a.rect) }
+        }
         ctx.endTransparencyLayer()
         ctx.restoreGState()
+        // Borders go on after all the dimming, so one spotlight's never cuts into another's.
+        for a in spotlights where a.style.lineWidth > 0 {
+            ctx.saveGState()
+            if a.style.shadow { Self.setShadow(ctx, size: a.style.shadowSize, direction: a.style.shadowDirection, alpha: 0.5) }
+            drawOutline(a, path: Self.boxPath(a), ellipse: false, ctx: ctx)
+            ctx.restoreGState()
+        }
+    }
+
+    /// A spotlight at the edge of the picture doesn't make the canvas bigger, so its border is moved
+    /// in far enough to show its whole thickness.
+    private func bordered(_ a: Annotation) -> Annotation {
+        let inset = a.style.lineWidth / 2
+        let r = a.rect.intersection(CGRect(origin: .zero, size: canvas.size).insetBy(dx: inset, dy: inset))
+        guard inset > 0, !r.isNull, r.width > 0, r.height > 0 else { return a }
+        var b = a
+        b.start = r.origin; b.end = CGPoint(x: r.maxX, y: r.maxY)
+        return b
+    }
+
+    /// A rectangle with its rounded corners.
+    private static func boxPath(_ a: Annotation) -> CGPath {
+        let r = a.rect
+        return CGPath(roundedRect: r, cornerWidth: min(a.style.cornerRadius, r.width / 2),
+                      cornerHeight: min(a.style.cornerRadius, r.height / 2), transform: nil)
     }
 
     private func drawBlur(_ a: Annotation, ctx: CGContext) {

@@ -37,6 +37,8 @@ Everything in the picture outside the spotlight is dimmed. While a spotlight is 
 
 Draw more than one to light up several parts. All the spotlights in a step share the same dimming.
 
+To outline the part that's lit, turn on **Border** in the inspector. Then choose its color, thickness, corner radius and shadow, and whether the line is solid, dashed or dotted. Each spotlight can have its own border.
+
 Guides that use a spotlight need a version of StepGuide that has this tool; version 0.5 can't open them.
 
 ## Magnifier
