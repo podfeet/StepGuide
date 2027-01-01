@@ -467,6 +467,126 @@ enum AccessibilityCheck {
         print(ok ? "OK" : "FAILED")
     }
 
+    /// StepGuide --delete-step-test: Undo brings back deleted steps, however they were deleted and whatever
+    /// has the keyboard, in a real document window.
+    static func deleteStep() async {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        NSApp.setActivationPolicy(.accessory)
+        await pause(1)
+        let file = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.items.contains { $0.title == "New Practice Guide" } }
+        if let file, let i = file.items.firstIndex(where: { $0.title == "New Practice Guide" }) { file.performActionForItem(at: i) }
+        await pause(2)
+        guard let editor = CaptureRouter.shared.activeEditor, let window = editor.window else { print("FAILED: no guide window"); return }
+        window.setFrame(NSRect(x: 60, y: 60, width: 1250, height: 800), display: true)
+        actActive(window)
+        var ok = true
+        func check(_ what: String, _ pass: Bool) { print(pass ? "ok:" : "FAILED:", what); if !pass { ok = false } }
+        func editable(_ v: NSView?) -> [NSView] {
+            guard let v else { return [] }
+            return (((v as? NSTextField)?.isEditable ?? false) || v is MarkdownTextView ? [v] : []) + v.subviews.flatMap(editable)
+        }
+        /// As if something was clicked: what's done next is another Undo.
+        func event() async {
+            if let e = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
+                                          windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0) { NSApp.postEvent(e, atStart: false) }
+            await pause(0.15)
+        }
+        func undo() async { EditorState.undo(editor, redo: false); await event() }
+        func redo() async { EditorState.undo(editor, redo: true); await event() }
+        enum Place: String, CaseIterable { case nothing, title, instructions }
+        func focus(_ place: Place) async {
+            window.makeFirstResponder(nil)
+            let fields = editable(window.contentView)
+            if place == .title, let f = fields.first(where: { $0 is NSTextField }) { window.makeFirstResponder(f) }
+            if place == .instructions, let f = fields.first(where: { $0 is MarkdownTextView }) { window.makeFirstResponder(f) }
+            await pause(0.1)
+            if place != .nothing { check("the cursor is in the \(place.rawValue)", window.firstResponder is NSTextView) }
+        }
+        func type() async {
+            (window.firstResponder as? NSTextView)?.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+            await event()
+        }
+        var guide: Guide { editor.doc.guide }
+        let edit = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items) ?? []
+        for name in ["Undo", "Redo"] { check("one \(name) in the menus", edit.filter { $0.title.hasPrefix(name) }.count == 1) }
+        await event()
+        for i in 1...4 { editor.addStep(title: "Step \(i)"); editor.updateStep { $0.text = "Text \(i)" }; await event() }
+        let ids = guide.steps.map(\.id)
+        let whole = guide
+
+        for before in Place.allCases {
+            for after in Place.allCases {
+                editor.select(step: ids[2]); await pause(0.2)
+                await focus(before)
+                if before != .nothing { await type() }
+                let typed = guide
+                check("typing in the \(before.rawValue) changes only that step", before == .nothing || (typed != whole && zip(typed.steps, whole.steps).filter { $0 != $1 }.count == 1))
+                editor.deleteStep(); await event()
+                check("deleting lets go of the text being edited", !(window.firstResponder is NSText))
+                await focus(after)
+                await undo()
+                check("cursor in \(before.rawValue), then \(after.rawValue): one Undo brings the step back, selected", guide == typed && editor.selectedStepID == ids[2])
+                await redo()
+                check("Redo deletes it again", guide.steps.map(\.id) == ids.filter { $0 != ids[2] } && editor.currentStep != nil)
+                await undo()
+                for _ in 0..<4 where guide != whole { await undo() }
+                check("more Undo takes back the typing", guide == whole)
+            }
+        }
+
+        // Back as far as it goes: every step deleted, then all of them back.
+        for id in [ids[4], ids[0], ids[1], ids[5], ids[2], ids[3]] + ids.dropFirst(6) { editor.deleteStep(id); await event() }
+        check("every step is deleted", guide.steps.isEmpty && editor.selectedStepID == EditorState.overviewID)
+        for n in 1...ids.count { await undo(); if guide.steps.count != n { check("Undo \(n) brings back one step", false) } }
+        check("Undo brings back every step, in order", guide == whole)
+
+        // Undoing a new step leaves the one before it selected, so the next capture goes there.
+        editor.select(step: ids[1]); await event()
+        editor.addStep(title: "New"); await event()
+        await undo()
+        check("undoing a new step selects the one before it", guide == whole && editor.selectedStepID == ids[1])
+        editor.addStep(title: "Next"); await event()
+        check("and the next one goes there, not at the end", guide.steps.count == ids.count + 1 && guide.steps[2].title == "Next")
+        await undo()
+        // The same without waiting for the window to catch up, as when it's hidden for a capture.
+        editor.addStep(title: "New"); await event()
+        window.undoManager?.undo(); editor.addStep(title: "Next")
+        check("nor when it comes at once", guide.steps.count == ids.count + 1 && guide.steps[2].title == "Next")
+        await event(); await undo()
+
+        // The guide's own title on the Overview.
+        editor.deleteStep(ids[2]); await event()
+        editor.select(step: EditorState.overviewID); await pause(0.3)
+        await focus(.title)
+        await undo()
+        check("with the cursor in the guide's title, one Undo brings a step back", guide == whole && editor.selectedStepID == ids[2])
+        editor.select(step: EditorState.overviewID); await pause(0.3)
+        await focus(.title); await type()
+        check("typing changes the guide's title", guide.subject != whole.subject)
+        await undo()
+        check("and Undo takes it back", guide == whole)
+
+        // Undo in the middle of the text.
+        editor.select(step: ids[3]); await pause(0.2)
+        await focus(.instructions)
+        if let text = window.firstResponder as? NSTextView {
+            text.setSelectedRange(NSRange(location: 2, length: 0)); await type()
+            await undo()
+            check("Undo leaves the cursor where the text changed", guide == whole && text.string == "Text 1" && text.selectedRange() == NSRange(location: 2, length: 0))
+        }
+
+        // Typing that's undone after choosing another step.
+        editor.select(step: ids[0]); await pause(0.2)
+        await focus(.instructions); await type()
+        editor.select(step: ids[3]); await pause(0.3); await event()
+        for _ in 0..<3 where guide != whole {
+            await undo()
+            check("undoing typing leaves the other steps' text alone", Array(guide.steps.dropFirst()) == Array(whole.steps.dropFirst()))
+        }
+        check("and takes back the typing", guide == whole)
+        print(ok ? "OK" : "FAILED")
+    }
+
     /// Clicks and drags on the picture with every tool, using real mouse events.
     static func clicks(picture output: URL?) async {
         NSApp.setActivationPolicy(.accessory)

@@ -483,12 +483,12 @@ struct OverviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                TextField("Guide title", text: editor.document.guide.subject, axis: .vertical)
+                TextField("Guide title", text: editor.guideText(\.subject), axis: .vertical)
                     .font(.system(size: 28, weight: .bold))
                     .textFieldStyle(.plain)
                     .accessibilityLabel("Guide title")
                 Text("Description").font(.headline).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
-                MarkdownEditor(text: editor.document.guide.summary, fontSize: fontSize,
+                MarkdownEditor(text: editor.guideText(\.summary), fontSize: fontSize,
                                accessibilityLabel: "Guide description, Markdown",
                                placeholder: "What does this guide help someone do?")
                     .padding(6)

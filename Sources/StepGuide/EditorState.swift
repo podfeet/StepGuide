@@ -78,7 +78,43 @@ final class EditorState {
     /// document redraw when it changes.
     var revision = 0
 
-    func documentDidChange() { revision &+= 1 }
+    func documentDidChange() {
+        revision &+= 1
+        keepStepSelected()
+    }
+
+    /// The steps in order, as of the last change, to tell what Undo took away or brought back.
+    @ObservationIgnored private var lastOrder: [UUID] = []
+
+    /// Undo can take away the selected step, or bring back a deleted one. Selects the step before the one that
+    /// went (or the one after, if it was first), so the next capture goes there and not to the end of the
+    /// guide, and selects a step that came back.
+    private func keepStepSelected() {
+        let order = doc.guide.steps.map(\.id), old = lastOrder
+        lastOrder = order
+        guard let selected = selectedStepID, order != old else { return }
+        if selected != Self.overviewID, !order.contains(selected) {
+            let i = old.firstIndex(of: selected) ?? old.count
+            select(step: old[..<i].last(where: order.contains) ?? old[i...].first(where: order.contains) ?? order.last ?? Self.overviewID)
+        } else if !old.isEmpty, let back = order.first(where: { !old.contains($0) }), old.contains(selected) || selected == Self.overviewID {
+            select(step: back)
+        }
+    }
+
+    // MARK: Undo
+
+    /// Title fields keep an Undo history of their own, which knows nothing about steps, so with the cursor in
+    /// one, Undo wouldn't bring back a deleted step. In a guide, Undo always uses the guide's history, which
+    /// includes typing. Text being typed on the picture isn't in the guide yet, so that has its own.
+    static func undo(_ editor: EditorState?, redo: Bool) {
+        if let editor, editor.editingTextID == nil, let window = editor.window, window.isKeyWindow, window.attachedSheet == nil,
+           let manager = window.undoManager {
+            guard redo ? manager.canRedo : manager.canUndo else { NSSound.beep(); return }
+            if redo { manager.redo() } else { manager.undo() }
+        } else if !NSApp.sendAction(Selector((redo ? "redo:" : "undo:")), to: nil, from: nil) {
+            NSSound.beep()
+        }
+    }
 
     func attach(_ binding: Binding<GuideDocument>, fileURL: URL?) {
         document = binding
@@ -102,10 +138,21 @@ final class EditorState {
         return Binding(
             get: { [weak self] in self?.doc.guide.steps.first { $0.id == id } ?? Step() },
             set: { [weak self] new in
-                guard let self, let i = self.doc.guide.steps.firstIndex(where: { $0.id == id }) else { return }
+                // A title field saves its text again when the cursor enters or leaves it. Saving what's there
+                // already would be an Undo that does nothing.
+                guard let self, let i = self.doc.guide.steps.firstIndex(where: { $0.id == id }), self.doc.guide.steps[i] != new else { return }
                 self.document.wrappedValue.guide.steps[i] = new
                 ActivityLog.compare(self, "typed in step \(ActivityLog.short(id))")
             })
+    }
+
+    /// For the guide's own text fields. Like `stepBinding`, leaves the guide alone when nothing changed.
+    func guideText(_ path: WritableKeyPath<Guide, String>) -> Binding<String> {
+        Binding(get: { [weak self] in self?.doc.guide[keyPath: path] ?? "" },
+                set: { [weak self] new in
+                    guard let self, self.doc.guide[keyPath: path] != new else { return }
+                    self.document.wrappedValue.guide[keyPath: path] = new
+                })
     }
 
     func updateStep(from caller: String = #function, _ body: (inout Step) -> Void) {
@@ -127,7 +174,12 @@ final class EditorState {
         commitPendingTextEdit()
         // Another step starts with the Select tool, so a click in its image doesn't draw with
         // whatever tool was used last.
-        if id != selectedStepID { tool = .select; ActivityLog.event("choosing step \(ActivityLog.short(id))", self) }
+        if id != selectedStepID {
+            tool = .select
+            // Otherwise the cursor would stay, and typing would go in the other step's title.
+            if window?.firstResponder is NSText { window?.makeFirstResponder(nil) }
+            ActivityLog.event("choosing step \(ActivityLog.short(id))", self)
+        }
         selectedStepID = id
         selectedAnnotationID = nil
         selectedImageID = nil
@@ -136,6 +188,8 @@ final class EditorState {
     // MARK: Steps
 
     func addStep(image: CapturedImage? = nil, title: String? = nil) {
+        keepStepSelected()
+        defer { endUndoStep() }
         var step = Step()
         step.title = title ?? image?.title ?? ""
         if let image, let placed = storeImage(image.data, at: .zero) {
@@ -156,6 +210,7 @@ final class EditorState {
     func deleteStep(_ id: UUID? = nil) {
         guard let id = id ?? selectedStepID, let i = doc.guide.steps.firstIndex(where: { $0.id == id }) else { return }
         document.wrappedValue.guide.steps.remove(at: i)
+        endUndoStep()
         ActivityLog.compare(self, "deleteStep")
         let steps = doc.guide.steps
         select(step: steps.isEmpty ? Self.overviewID : steps[min(i, steps.count - 1)].id)
@@ -220,6 +275,7 @@ final class EditorState {
     /// - Parameter target: The step an added or replacement image is for: the one that was selected when
     ///   the capture began, even if another is selected by now.
     func receive(_ shot: CapturedImage, intent: CaptureIntent, target: UUID? = nil) {
+        keepStepSelected()
         if intent != .newStep, let target, target != selectedStepID, doc.guide.steps.contains(where: { $0.id == target }) {
             select(step: target)
         }

@@ -385,7 +385,7 @@ struct DocumentInspector: View {
         Section("Guide") {
             // A plain field in a form looks like the counts below it, not like something to type in.
             LabeledContent {
-                TextField("Version", text: editor.document.guide.version)
+                TextField("Version", text: editor.guideText(\.version))
                     .labelsHidden()
                     .textFieldStyle(.plain)
                     .multilineTextAlignment(.leading)

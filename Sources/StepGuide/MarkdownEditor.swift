@@ -19,7 +19,9 @@ struct MarkdownEditor: NSViewRepresentable {
         let tv = MarkdownTextView(usingTextLayoutManager: false)
         tv.delegate = context.coordinator
         tv.isRichText = false
-        tv.allowsUndo = true
+        // The guide's history includes typing. The text view's own would be applied to whichever step is
+        // showing by then, which could crash.
+        tv.allowsUndo = false
         tv.isAutomaticQuoteSubstitutionEnabled = false
         tv.isAutomaticDashSubstitutionEnabled = false
         tv.isAutomaticTextReplacementEnabled = false
@@ -40,7 +42,14 @@ struct MarkdownEditor: NSViewRepresentable {
     func updateNSView(_ tv: MarkdownTextView, context: Context) {
         context.coordinator.parent = self
         if tv.string != text {
+            // Undo: the cursor goes where the text changed.
+            let old = tv.string as NSString, new = text as NSString
+            let most = min(old.length, new.length)
+            var tail = 0
+            while tail < most, old.character(at: old.length - 1 - tail) == new.character(at: new.length - 1 - tail) { tail += 1 }
             tv.string = text
+            let end = new.length - tail
+            tv.setSelectedRange(NSRange(location: tail > 0 ? new.rangeOfComposedCharacterSequence(at: end).location : end, length: 0))
             tv.restyle()
             tv.invalidateIntrinsicContentSize()
         }

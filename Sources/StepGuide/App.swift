@@ -145,6 +145,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        if args.contains("--delete-step-test") {
+            Task { @MainActor in
+                await AccessibilityCheck.deleteStep()
+                exit(0)
+            }
+            return
+        }
         if args.contains("--click-test") {
             Task { @MainActor in
                 await AccessibilityCheck.clicks(picture: args.last.flatMap { $0.hasSuffix(".png") ? URL(fileURLWithPath: $0) : nil })
@@ -206,6 +213,13 @@ struct AppCommands: Commands {
                 .disabled(editor == nil)
             Button("New Step from File…") { editor?.importImageFiles() }
                 .disabled(editor == nil)
+        }
+
+        CommandGroup(replacing: .undoRedo) {
+            Button("Undo") { EditorState.undo(editor, redo: false) }
+                .keyboardShortcut("z", modifiers: [.command])
+            Button("Redo") { EditorState.undo(editor, redo: true) }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
         }
 
         CommandGroup(after: .importExport) {
