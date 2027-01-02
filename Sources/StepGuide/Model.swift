@@ -227,6 +227,9 @@ struct Annotation: Identifiable, Codable, Hashable {
     /// Place in the front-to-back order, set for the whole step the first time something in it is
     /// rearranged. Without one (new annotations, older guides) it's in front, newest on top.
     var layer: Int?
+    /// The lowest picture in front of it, after that picture was brought to the front. Every picture
+    /// above that one is in front of it too. Without one it's in front of all the pictures.
+    var behindImage: UUID?
 
     var rect: CGRect {
         CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
@@ -299,7 +302,8 @@ struct StepCanvas: Codable, Hashable {
         Set(annotations.filter { a in
             let b = CanvasGeometry.bounds(of: a)
             let c = CGPoint(x: b.midX, y: b.midY)
-            return images.last(where: { $0.frame.contains(c) })?.id == imageID
+            let covering = imagesCovering(a).map(\.id)
+            return images.last(where: { $0.frame.contains(c) && !covering.contains($0.id) })?.id == imageID
         }.map(\.id))
     }
 
@@ -345,8 +349,14 @@ struct StepCanvas: Codable, Hashable {
     /// The annotations that can be moved in front of or behind each other, back to front.
     var arrangeable: [Annotation] {
         annotations.filter { !$0.kind.isPictureEffect }.enumerated()
-            .sorted { ($0.element.layer ?? .max, $0.offset) < ($1.element.layer ?? .max, $1.offset) }
+            .sorted { (level(of: $0.element), $0.element.layer ?? .max, $0.offset) < (level(of: $1.element), $1.element.layer ?? .max, $1.offset) }
             .map(\.element)
+    }
+
+    /// Whether there's anything to move an annotation in front of or behind.
+    func canArrange(_ id: UUID) -> Bool {
+        let all = arrangeable
+        return all.contains { $0.id == id && (all.count > 1 || !imagesCovering($0).isEmpty) }
     }
 
     /// Moves an annotation in the front-to-back order. Returns false if it's already as far that
@@ -354,6 +364,11 @@ struct StepCanvas: Codable, Hashable {
     mutating func moveLayer(of id: UUID, _ move: LayerMove) -> Bool {
         var order = arrangeable.map(\.id)
         guard let i = order.firstIndex(of: id) else { return false }
+        // In front of everything else, but still behind a picture.
+        if i == order.count - 1, move == .front || move == .forward, annotations.contains(where: { $0.id == id && $0.behindImage != nil }) {
+            setBehind(nil, [id])
+            return true
+        }
         let target = switch move {
         case .front: order.count - 1
         case .forward: i + 1
@@ -361,9 +376,61 @@ struct StepCanvas: Codable, Hashable {
         case .back: 0
         }
         guard target != i, order.indices.contains(target) else { return false }
+        // It goes to the same side of the pictures as the annotation it moves past.
+        setBehind(move == .front ? nil : annotations.first { $0.id == order[target] }?.behindImage, [id])
         order.insert(order.remove(at: i), at: target)
         setLayers(order)
         return true
+    }
+
+    // MARK: Pictures in front of annotations
+
+    /// How many pictures are behind an annotation.
+    private func level(of a: Annotation) -> Int {
+        a.behindImage.flatMap { id in images.firstIndex { $0.id == id } } ?? images.count
+    }
+
+    /// The pictures in front of an annotation, wherever they are on the canvas.
+    func imagesCovering(_ a: Annotation) -> ArraySlice<PlacedImage> { images[level(of: a)...] }
+
+    private mutating func setBehind(_ image: UUID?, _ ids: Set<UUID>) {
+        for i in annotations.indices where ids.contains(annotations[i].id) { annotations[i].behindImage = image }
+    }
+
+    /// Takes a picture out of the order. What was right behind it is now behind the next one up.
+    private mutating func uncover(_ i: Int) {
+        let next = images.indices.contains(i + 1) ? images[i + 1].id : nil
+        setBehind(next, Set(annotations.filter { $0.behindImage == images[i].id }.map(\.id)))
+    }
+
+    mutating func removeImage(_ id: UUID) {
+        guard let i = images.firstIndex(where: { $0.id == id }) else { return }
+        uncover(i)
+        images.remove(at: i)
+    }
+
+    /// Puts a picture behind the others, or in front of them and of the annotations. Annotations that
+    /// are entirely on it stay on it, unless everything else is behind it already. Blur, spotlights and
+    /// magnifiers are never covered: that could show what a blur hides. Returns false if nothing changes.
+    mutating func moveImage(_ id: UUID, toFront: Bool) -> Bool {
+        guard let i = images.firstIndex(where: { $0.id == id }) else { return false }
+        let before = self
+        let image = images[i], covered = arrangeable.filter { imagesCovering($0).contains { $0.id == id } }.map(\.id)
+        let own = Set(annotationIDs(on: id)).filter { a in
+            annotations.contains { $0.id == a && image.frame.contains(CanvasGeometry.bounds(of: $0)) }
+        }
+        if toFront, i == images.count - 1, arrangeable.allSatisfy({ covered.contains($0.id) || own.contains($0.id) }) {
+            setBehind(id, Set(arrangeable.map(\.id)).subtracting(covered))
+            return self != before
+        }
+        uncover(i)
+        images.remove(at: i)
+        images.insert(image, at: toFront ? images.count : 0)
+        if toFront {
+            setBehind(nil, own)
+            setBehind(id, Set(arrangeable.filter { $0.behindImage == nil }.map(\.id)).subtracting(own))
+        }
+        return self != before
     }
 
     /// Records a front-to-back order, given back to front.

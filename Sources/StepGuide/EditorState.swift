@@ -222,7 +222,9 @@ final class EditorState {
         var copy = doc.guide.steps[i]
         copy.id = UUID()
         copy.canvas.annotations = copy.canvas.annotations.map { var a = $0; a.id = UUID(); return a }
-        copy.canvas.images = copy.canvas.images.map { var p = $0; p.id = UUID(); return p }
+        let newIDs = Dictionary(uniqueKeysWithValues: copy.canvas.images.map { ($0.id, UUID()) })
+        copy.canvas.images = copy.canvas.images.map { var p = $0; p.id = newIDs[p.id]!; return p }
+        copy.canvas.annotations = copy.canvas.annotations.map { var a = $0; a.behindImage = a.behindImage.flatMap { newIDs[$0] }; return a }
         document.wrappedValue.guide.steps.insert(copy, at: i + 1)
         select(step: copy.id)
     }
@@ -393,7 +395,7 @@ final class EditorState {
 
     func removeSelectedImage() {
         guard let id = selectedImageID else { return }
-        updateStep { $0.canvas.images.removeAll { $0.id == id } }
+        updateStep { $0.canvas.removeImage(id) }
         selectedImageID = nil
         announce("Image removed")
     }
@@ -419,14 +421,16 @@ final class EditorState {
         announce("Image cropped")
     }
 
-    /// Image stacking order: the last image in the list is drawn on top.
+    /// Image stacking order: the last image in the list is drawn on top. Bringing one to the front
+    /// also puts it over the annotations already there.
     func moveSelectedImage(toFront: Bool) {
-        guard let id = selectedImageID else { return }
-        updateStep { s in
-            guard let i = s.canvas.images.firstIndex(where: { $0.id == id }) else { return }
-            let img = s.canvas.images.remove(at: i)
-            if toFront { s.canvas.images.append(img) } else { s.canvas.images.insert(img, at: 0) }
+        guard let id = selectedImageID, var canvas = currentStep?.canvas else { return }
+        guard canvas.moveImage(id, toFront: toFront) else {
+            NSSound.beep()
+            announce(toFront ? "Already at the front" : "Already at the back")
+            return
         }
+        updateStep { $0.canvas = canvas }
         announce(toFront ? "Brought to front" : "Sent to back")
     }
 
@@ -457,6 +461,7 @@ final class EditorState {
             img.frame = CGRect(x: overlap.minX - r.minX, y: overlap.minY - r.minY, width: overlap.width, height: overlap.height)
             newImages.append(img)
         }
+        for img in canvas.images where !newImages.contains(where: { $0.id == img.id }) { canvas.removeImage(img.id) }
         canvas.images = newImages
         canvas.annotations = canvas.annotations.map { var a = $0; a.offset(by: CGSize(width: -r.minX, height: -r.minY)); return a }
         canvas.size = r.size
@@ -605,8 +610,8 @@ final class EditorState {
 
     /// Whether the selected annotation can be moved in front of or behind others.
     var canArrangeSelection: Bool {
-        guard let id = selectedAnnotationID, let all = currentStep?.canvas.arrangeable else { return false }
-        return all.count > 1 && all.contains { $0.id == id }
+        guard let id = selectedAnnotationID else { return false }
+        return currentStep?.canvas.canArrange(id) ?? false
     }
 
     /// Moves the selected annotation in front of or behind the others. Counters keep their numbers.

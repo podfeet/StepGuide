@@ -20,7 +20,7 @@ Right-click the picture and choose **Copy Image**, or click **Copy Image** under
 
 - **Move:** select a picture with the Select tool (V) and drag it. Pictures can overlap; the step's canvas grows and shrinks to fit them.
 - **Side by side or stacked:** with the step selected (not a picture), choose **Side by Side** or **Stacked** in the inspector's **Images** section.
-- **In front or behind:** select a picture and click **Bring to Front** or **Send to Back** in the inspector.
+- **In front or behind:** select a picture and click **Bring to Front** or **Send to Back** in the inspector. **Bring to Front** also puts it over arrows, text and other annotations. Annotations entirely on that picture stay on it, and new ones go on top. To cover those as well, click **Bring to Front** again.
 
 ## Resizing a picture
 

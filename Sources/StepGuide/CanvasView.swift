@@ -342,7 +342,7 @@ struct CanvasView: View {
                 .accessibilityAction(named: "Move down 10 points") { select(a); editor.nudge(dx: 0, dy: 10) }
                 .accessibilityAction(named: "Make larger") { select(a); editor.nudge(dx: 8, dy: 8, resize: true) }
                 .accessibilityAction(named: "Make smaller") { select(a); editor.nudge(dx: -8, dy: -8, resize: true) }
-                .modifier(LayerActions(canArrange: !a.kind.isPictureEffect && c.arrangeable.count > 1, editor: editor, select: { select(a) }))
+                .modifier(LayerActions(canArrange: c.canArrange(a.id), editor: editor, select: { select(a) }))
                 .modifier(TextActions(isText: a.kind == .text, edit: { editor.beginEditingText(a.id) }))
                 .modifier(CounterActions(isCounter: a.kind == .counter, editor: editor, select: { select(a) }))
                 .accessibilitySortPriority(Double(c.annotations.count - i))

@@ -446,6 +446,38 @@ enum AccessibilityCheck {
         check("the shortcut adds a step", editor.doc.guide.steps.count == count + 1 && images(first) == 4)
         check("and copies the screenshot", clipboard.data(forType: .png) == made.data)
 
+        // What the window really shows when a picture is brought in front of an arrow.
+        func red(_ x: CGFloat, _ y: CGFloat) async -> Bool {
+            await pause(0.5)
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("add-image-test.png")
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            p.arguments = ["-x", "-o", "-l\(window.windowNumber)", file.path]
+            try? p.run(); p.waitUntilExit()
+            defer { try? FileManager.default.removeItem(at: file) }
+            guard let data = try? Data(contentsOf: file), let rep = NSBitmapImageRep(data: data), let screen = canvas(window) else { check("took a picture of the window", false); return false }
+            let c = window.convertFromScreen(screen), zoom = c.width / editor.currentStep!.canvas.size.width
+            let k = CGFloat(rep.pixelsWide) / window.frame.width
+            let at = NSPoint(x: c.minX + x * zoom, y: window.frame.height - c.maxY + y * zoom)
+            guard let color = rep.colorAt(x: Int(at.x * k), y: Int(at.y * k))?.usingColorSpace(.sRGB) else { return false }
+            return color.redComponent > 0.7 && color.greenComponent < 0.4 && color.blueComponent < 0.4
+        }
+        editor.receive(shot(0.1, 600, 400), intent: .newStep)
+        editor.receive(shot(0.1, 200, 100), intent: .addImage)
+        editor.updateStep { s in
+            s.canvas.images[1].frame.origin = CGPoint(x: 200, y: 150)
+            s.canvas.annotations = [Annotation(kind: .arrow, start: CGPoint(x: 40, y: 200), end: CGPoint(x: 560, y: 200), style: .builtInDefault(for: .arrow))]
+            s.canvas.fitContent()
+        }
+        let overBoth = await red(300, 200), beside = await red(100, 200)
+        check("the window shows the arrow over both pictures", overBoth && beside)
+        editor.selectedAnnotationID = nil
+        editor.selectedImageID = editor.currentStep!.canvas.images[1].id
+        editor.moveSelectedImage(toFront: true)
+        let hidden = await !red(300, 200), stillBeside = await red(100, 200)
+        check("after Bring to Front, the window shows the picture over the arrow", hidden && stillBeside)
+        editor.deleteStep(); await pause(0.3)
+
         // The menu beside the camera.
         var asked: (mode: CaptureMode, delay: Int)?
         CaptureService.take = { mode, delay in asked = (mode, delay); return made }

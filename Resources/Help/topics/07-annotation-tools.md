@@ -60,4 +60,6 @@ When annotations overlap, the newest is in front. To change that, select one and
 
 Counters keep their numbers when you do this.
 
+A picture can cover annotations too: see [Working With Images](help:images). To get one back on top, press Tab until it's selected, then click **Bring to Front**.
+
 Blur, spotlights and magnifiers always sit right on the picture, under every other annotation, so arrows and counters drawn over them stay sharp and bright.

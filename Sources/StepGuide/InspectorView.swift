@@ -307,7 +307,7 @@ struct ImageInspector: View {
                     Button("Bring to Front") { editor.moveSelectedImage(toFront: true) }
                     Button("Send to Back") { editor.moveSelectedImage(toFront: false) }
                 }
-                Text("Drag the image to move it; the canvas grows to fit. With the image selected, the Crop tool (C) crops just this image.")
+                Text("Bring to Front also puts the image over arrows, text and other annotations already there. Drag the image to move it; the canvas grows to fit. With the image selected, the Crop tool (C) crops just this image.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

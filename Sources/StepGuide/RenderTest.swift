@@ -376,6 +376,93 @@ enum RenderTest {
         let old = (try? JSONEncoder().encode(one)) ?? Data()
         check("guides from before layers have no layer saved", !String(decoding: old, as: UTF8.self).contains("layer")
               && (try? JSONDecoder().decode(Annotation.self, from: old)) == one)
+
+        // Pictures in front of annotations: a big white one, a small green one on it with see-through
+        // corners, and an arrow from the one to past the other.
+        func solid(_ color: CGColor, round: Bool) -> Data {
+            let g = CGContext(data: nil, width: 100, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            g.setFillColor(color)
+            let r = CGRect(x: 0, y: 0, width: 100, height: 100)
+            if round { g.fillEllipse(in: r) } else { g.fill(r) }
+            return ImageStore.pngData(g.makeImage()!, dpi: 72)!
+        }
+        func line(_ kind: AnnotationKind, _ r: CGRect, _ color: RGBA) -> Annotation {
+            var s = AnnotationStyle.builtInDefault(for: kind)
+            s.stroke = color; s.fill = color; s.shadow = false; s.lineWidth = kind == .arrow ? 10 : s.lineWidth
+            return Annotation(kind: kind, start: r.origin, end: CGPoint(x: r.maxX, y: r.maxY), style: s)
+        }
+        guide.images = ["white": solid(CGColor(gray: 1, alpha: 1), round: false), "green": solid(CGColor(red: 0, green: 0.6, blue: 0, alpha: 1), round: true)]
+        let big = PlacedImage(imageID: "white", frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        let small = PlacedImage(imageID: "green", frame: CGRect(x: 100, y: 100, width: 200, height: 200))
+        let across = line(.arrow, CGRect(x: 20, y: 200, width: 360, height: 0), .red)
+        let corner = line(.rectangle, CGRect(x: 102, y: 20, width: 0.1, height: 360), .red)
+        var marker = line(.highlight, CGRect(x: 20, y: 220, width: 300, height: 20), .yellow)
+        marker.style.lineWidth = 0
+        var note = counter(.blue); note.start = CGPoint(x: 200, y: 150); note.style.size = 15
+        let hides = Annotation(kind: .blur, start: CGPoint(x: 130, y: 250), end: CGPoint(x: 180, y: 280), style: .builtInDefault(for: .blur))
+        guide.guide.steps[0].canvas = StepCanvas(size: CGSize(width: 400, height: 400), images: [big, small], annotations: [across, corner, marker, note, hides])
+        /// The color at a point, the same in exports and as drawn on screen.
+        func color(_ x: Int, _ y: Int) -> String {
+            let s = guide.guide.steps[0]
+            func at(_ cg: CGImage?) -> String {
+                cg.flatMap { NSBitmapImageRep(cgImage: $0).colorAt(x: x, y: y) }
+                    .map { "\(Int(($0.redComponent * 10).rounded())) \(Int(($0.greenComponent * 10).rounded())) \(Int(($0.blueComponent * 10).rounded()))" } ?? "none"
+            }
+            let export = at(CanvasRenderer(step: s, images: guide.images).makeImage(scale: 1))
+            let g = CGContext(data: nil, width: 400, height: 400, bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            g.translateBy(x: 0, y: 400); g.scaleBy(x: 1, y: -1)
+            let screen = CanvasRenderer(step: s, images: guide.images, screenScale: 1)
+            screen.drawBase(in: g); screen.drawAnnotations(in: g)
+            return at(g.makeImage()) == export ? export : "export \(export), screen \(at(g.makeImage()))"
+        }
+        func hit(_ x: CGFloat, _ y: CGFloat) -> UUID? { CanvasGeometry.hitTest(CGPoint(x: x, y: y), in: canvas) }
+        let red = color(50, 200), green = color(200, 260), white = color(380, 380), yellow = color(50, 230)
+        check("at first the arrow is over both pictures", color(200, 200) == red && red != green && hit(200, 200) == across.id)
+        editor.selectedAnnotationID = nil
+        editor.selectedImageID = small.id
+        editor.moveSelectedImage(toFront: true)
+        check("a picture brought to the front covers the arrow", color(200, 200) == green && color(50, 200) == red && color(350, 200) == red)
+        check("and a highlight, which keeps its color beside it", color(200, 230) == green && color(50, 230) == yellow && yellow != white)
+        check("but not behind its see-through corners", color(102, 102) == red && color(102, 200) == green)
+        check("a number on it stays on it", color(190, 150) != green && hit(200, 150) == note.id)
+        check("a click there is on the picture, and beside it on the arrow", hit(200, 200) == nil && hit(50, 200) == across.id)
+        check("blur isn't covered", canvas.annotations.allSatisfy { $0.kind != .blur || $0.behindImage == nil } && hit(150, 265) == hides.id)
+        let covered = canvas
+        check("covering survives saving", (try? JSONEncoder().encode(guide.guide)).flatMap { try? JSONDecoder().decode(Guide.self, from: $0) }?.steps[0].canvas == covered)
+        check("the covered arrow moves with the picture under it", canvas.annotationIDs(on: big.id).contains(across.id) && !canvas.annotationIDs(on: small.id).contains(across.id))
+        let later = line(.arrow, CGRect(x: 20, y: 170, width: 360, height: 0), .red)
+        editor.addAnnotation(later)
+        check("an annotation added later is on top", color(150, 170) == red)
+        editor.deleteSelection()
+        editor.select(step: guide.guide.steps[0].id)
+        editor.duplicateStep()
+        let copy = guide.guide.steps[1].canvas
+        check("a duplicated step looks the same", copy.annotations.map { copy.imagesCovering($0).count } == covered.annotations.map { covered.imagesCovering($0).count }
+              && copy.images.map(\.id) != covered.images.map(\.id))
+        editor.deleteStep(); editor.select(step: guide.guide.steps[0].id)
+        check("one annotation alone can still be brought back", { var c = covered; c.annotations = [c.annotations[0]]; return c.canArrange(across.id) && c.moveLayer(of: across.id, .front) && c.imagesCovering(c.annotations[0]).isEmpty }())
+        editor.selectedAnnotationID = across.id
+        editor.moveSelectedAnnotation(.front)
+        check("bringing the arrow to the front puts it over the picture", color(200, 200) == red && color(200, 230) == green)
+        guide.guide.steps[0].canvas = covered
+        editor.selectedAnnotationID = nil; editor.selectedImageID = small.id
+        editor.moveSelectedImage(toFront: true)
+        check("a second Bring to Front covers the number too", color(190, 150) == green)
+        let all = canvas
+        editor.moveSelectedImage(toFront: true)
+        check("a third changes nothing", canvas == all)
+        editor.moveSelectedImage(toFront: false)
+        check("sending it to the back uncovers the arrow", color(200, 200) == red && canvas.images.map(\.id) == [small.id, big.id])
+        guide.guide.steps[0].canvas = covered
+        editor.selectedImageID = big.id
+        editor.moveSelectedImage(toFront: true)
+        check("bringing the other picture forward covers only what isn't on it", canvas.images.map(\.id) == [small.id, big.id] && color(200, 150) == white)
+        guide.guide.steps[0].canvas = covered
+        editor.selectedImageID = small.id
+        editor.removeSelectedImage()
+        check("removing the picture uncovers everything", canvas.annotations.allSatisfy { $0.behindImage == nil } && color(200, 200) == red)
         print(ok ? "OK" : "FAILED")
         if !ok { exit(1) }
     }

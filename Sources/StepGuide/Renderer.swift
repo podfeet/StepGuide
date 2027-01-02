@@ -112,7 +112,8 @@ enum CanvasGeometry {
     /// With `outlineOnly`, rectangles and ellipses are hit only near their outline, so a drawing
     /// tool can still start a new shape inside one; filled shapes are hit anywhere inside.
     static func hitTest(_ p: CGPoint, in canvas: StepCanvas, tolerance: CGFloat = 6, outlineOnly: Bool = false) -> UUID? {
-        for a in canvas.layered.reversed() {
+        // Where a picture is in front of an annotation, a click is on the picture.
+        for a in canvas.layered.reversed() where !canvas.imagesCovering(a).contains(where: { $0.frame.contains(p) }) {
             switch a.kind {
             case .arrow:
                 if distance(p, segmentFrom: a.start, to: a.end) <= max(tolerance + 2, a.style.lineWidth) { return a.id }
@@ -331,6 +332,11 @@ struct CanvasRenderer {
         ctx.restoreGState()
     }
 
+    private func picture(_ img: PlacedImage) -> CGImage? {
+        screenScale.map { ImageStore.scaled(id: img.imageID, data: images[img.imageID], pixelWidth: img.frame.width * $0) }
+            ?? ImageStore.cgImage(id: img.imageID, data: images[img.imageID])
+    }
+
     /// The background and images with their blur. Anything that shows the pictures again, such as
     /// a magnifier, must use this, so it can never show what a blur hides.
     private func drawPictures(in ctx: CGContext) {
@@ -338,9 +344,7 @@ struct CanvasRenderer {
         ctx.fill(CGRect(origin: .zero, size: canvas.size))
 
         for img in canvas.images {
-            let cg = screenScale.map { ImageStore.scaled(id: img.imageID, data: images[img.imageID], pixelWidth: img.frame.width * $0) }
-                ?? ImageStore.cgImage(id: img.imageID, data: images[img.imageID])
-            guard let cg else { continue }
+            guard let cg = picture(img) else { continue }
             ctx.saveGState()
             if img.shadow { Self.setShadow(ctx, size: 8, direction: .lowerRight, alpha: 0.45) }
             Self.drawImage(cg, in: img.frame, ctx: ctx)
@@ -384,7 +388,23 @@ struct CanvasRenderer {
     func drawAnnotations(in ctx: CGContext) {
         ctx.saveGState()
         for a in canvas.arrangeable {
+            let covering = canvas.imagesCovering(a).filter { $0.frame.intersects(CanvasGeometry.bounds(of: a).insetBy(dx: -40, dy: -40)) }
             ctx.saveGState()
+            defer { ctx.restoreGState() }
+            if !covering.isEmpty {
+                // The pictures are already drawn, so cut their shapes out of the annotation.
+                if a.kind == .highlight { ctx.setBlendMode(.multiply) }
+                ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+                ctx.saveGState()
+            }
+            defer {
+                if !covering.isEmpty {
+                    ctx.restoreGState()
+                    ctx.setBlendMode(.destinationOut)
+                    for img in covering { if let cg = picture(img) { Self.drawImage(cg, in: img.frame, ctx: ctx) } }
+                    ctx.endTransparencyLayer()
+                }
+            }
             if a.style.shadow { Self.setShadow(ctx, size: a.style.shadowSize, direction: a.style.shadowDirection, alpha: 0.5) }
             switch a.kind {
             case .arrow: drawArrow(a, ctx: ctx)
@@ -399,7 +419,6 @@ struct CanvasRenderer {
                 drawCounter(a, label: counterStyle.label(counterStart + (canvas.counterIndex(of: a.id) ?? 0)), ctx: ctx)
             case .blur, .spotlight, .magnifier: break
             }
-            ctx.restoreGState()
         }
         ctx.restoreGState()
     }
@@ -503,9 +522,7 @@ struct CanvasRenderer {
         ctx.setAlpha(CGFloat(dimming) / 10)
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         for img in canvas.images {
-            let cg = screenScale.map { ImageStore.scaled(id: img.imageID, data: images[img.imageID], pixelWidth: img.frame.width * $0) }
-                ?? ImageStore.cgImage(id: img.imageID, data: images[img.imageID])
-            if let cg { Self.drawImage(cg, in: img.frame, ctx: ctx) }
+            if let cg = picture(img) { Self.drawImage(cg, in: img.frame, ctx: ctx) }
         }
         ctx.setBlendMode(.sourceIn)
         ctx.setFillColor(CGColor(gray: 0, alpha: 1))
