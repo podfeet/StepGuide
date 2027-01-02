@@ -1,0 +1,1010 @@
+{
+  "autoNumber" : true,
+  "formatVersion" : 1,
+  "steps" : [
+    {
+      "altText" : "Screenshot of “GitKraken Desktop”. Visible text includes “Feat: latest issues progress documented”, “StepGuide - >”, “Amend previous commit”, “L. Tree”, “Support 1 ADVANCED”, “podfeet\/StepGuide”.",
+      "canvas" : {
+        "annotations" : [
+          {
+            "end" : [
+              563.9503540640394,
+              89.09020935960591
+            ],
+            "id" : "427DB6F4-EB12-4FAB-A50D-EFF75E5ED640",
+            "kind" : "arrow",
+            "start" : [
+              634.5111991995074,
+              248.16404325738915
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "arrowStyleValue" : "standard",
+              "cornerRadius" : 6,
+              "fill" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "filled" : false,
+              "fontSize" : 18,
+              "lineWidth" : 12.798049645390066,
+              "shadow" : true,
+              "size" : 47.53597585924713,
+              "stroke" : {
+                "a" : 1,
+                "b" : 0,
+                "g" : 0.1491314173,
+                "r" : 1
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          }
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                1212,
+                756
+              ]
+            ],
+            "id" : "08928BD7-38F6-46DF-8195-0ACFCA64C197",
+            "imageID" : "13D575EB-4B25-46A4-9F9A-7F1554D2B6FA",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          1212,
+          756
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "E3D8AAA2-E3B8-4C37-A514-96F2DC21A8F8",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "Before we can tag a release, we have to push the latest build.",
+      "title" : "Push Latest Changes"
+    },
+    {
+      "altText" : "Screenshot of “GitKraken Desktop”. Visible text includes “Feat: latest issues progress documented”, “Staged Files (0”, “14) Off by default, with a re”, “StepGuide - >”, “> Commit options”, “Apply patch”.",
+      "canvas" : {
+        "annotations" : [
+
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                1226,
+                937
+              ]
+            ],
+            "id" : "4873D0DF-381C-41B3-B4E2-47C5139A6B25",
+            "imageID" : "ECD85088-3D14-4706-BC6C-C15DA6F8EB46",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          1226,
+          937
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "94C3341B-FAF9-411E-A0B7-C58238701DB2",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "Right-click on the latest version and all the way at the bottom of the popup menu, select \"Reate Tag Here\"",
+      "title" : "Create Tag Here"
+    },
+    {
+      "altText" : "Screenshot of “GitKraken Desktop”. Visible text includes “Feat: latest issues progress documented”, “StepGuide - >”, “Amend previous commit”, “L. Tree”, “Support 1 ADVANCED”, “podfeet\/StepGuide”.",
+      "canvas" : {
+        "annotations" : [
+
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                1212,
+                756
+              ]
+            ],
+            "id" : "BD18B52E-13EA-412A-BAFE-FD6EE21232DF",
+            "imageID" : "90B9249D-8C11-41B4-A7DA-FB20598F1F23",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          1212,
+          756
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "90F40B86-8C80-416E-9196-8D59ACC83CE5",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "In the tiny box offered, give the tag a name. We're using Semantic Versioning, aka SemVer (MAJOR.MINOR.PATCH).",
+      "title" : "Name the Tag (Release)"
+    },
+    {
+      "altText" : "Screenshot of “GitKraken Desktop”. Visible text includes “Feat: latest issues progress documented”, “vO.9.0 (Tag”, “Staged Files (0”, “StepGuide - >”, “SO 14:17”, “Push v0.9.0 to origin”.",
+      "canvas" : {
+        "annotations" : [
+
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                687,
+                577
+              ]
+            ],
+            "id" : "382E7551-86E0-4773-B571-FFA0EC4E6501",
+            "imageID" : "91F5A2A1-EC13-4517-99D8-C63230EAA24C",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          687,
+          577
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "FAC8140D-F317-4403-B2D8-02D8C8E53220",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "This one is tricky. Hover over the latest release, and you'll see the tag (v0.9.0 in this example). When you see the tag, right-click on it, and you select \"Push (tag name) to origin\".",
+      "title" : "Push the Tag to Origin"
+    },
+    {
+      "altText" : "Screenshot of “podfeet\/StepGuide: An App to create guided steps on macOS”. Visible text includes “Feat: new icon, edit issues”, “StepGuide”, “Signing and Notarizing.md”, “Package.swift”, “Actions”, “g 1 Branch • 6 Tags”.",
+      "canvas" : {
+        "annotations" : [
+          {
+            "end" : [
+              1133.2057275631157,
+              581.6851379695197
+            ],
+            "id" : "59132D28-BC32-471A-8087-9729C038A730",
+            "kind" : "rectangle",
+            "start" : [
+              880.8977159020936,
+              449.1875769704434
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "cornerRadius" : 6,
+              "fill" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "filled" : false,
+              "fontSize" : 18,
+              "lineWidth" : 6.472919170673077,
+              "shadow" : false,
+              "shadowSizeValue" : 12.387057729867788,
+              "size" : 16,
+              "stroke" : {
+                "a" : 1,
+                "b" : 0,
+                "g" : 0.1491314173,
+                "r" : 1
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          },
+          {
+            "end" : [
+              941.7493938577586,
+              465.81146570966746
+            ],
+            "id" : "E659F532-D027-4B70-84EF-07202D4213E6",
+            "kind" : "arrow",
+            "start" : [
+              1092.3108451354678,
+              327.5074468903941
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "arrowStyleValue" : "standard",
+              "cornerRadius" : 6,
+              "fill" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "filled" : false,
+              "fontSize" : 18,
+              "lineWidth" : 12.798049645390066,
+              "shadow" : true,
+              "size" : 34.74209288052373,
+              "stroke" : {
+                "a" : 1,
+                "b" : 0,
+                "g" : 0.1491314173,
+                "r" : 1
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          }
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                1207,
+                823
+              ]
+            ],
+            "id" : "08C06732-98B3-4792-9495-0AF2BD85F0ED",
+            "imageID" : "BDA78614-20D3-4BBC-810B-CE81002E85A0",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          1207,
+          823
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "946D87B4-231D-4D73-A604-F8710210326C",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "In the GitHub repo for the project, there will be a Releases section on the right. In this example, you can see the previous release, 0.8.0. Click on the word \"Releases\".",
+      "title" : "Releases on GitHub"
+    },
+    {
+      "altText" : "Screenshot of “Releases · podfeet\/StepGuide”. Visible text includes “StepGuide 0.8.0”, “Assets 3”, “2 days ago”, “The export preview closes after you save”, “5g3 Settings”, “Tags”.",
+      "canvas" : {
+        "annotations" : [
+          {
+            "end" : [
+              844.997666833436,
+              155.82827894088672
+            ],
+            "id" : "2B75F547-2E3B-4C0F-A242-43EF1829435C",
+            "kind" : "arrow",
+            "start" : [
+              807.2859836822661,
+              234.67215401785717
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "arrowStyleValue" : "standard",
+              "cornerRadius" : 6,
+              "fill" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "filled" : false,
+              "fontSize" : 18,
+              "lineWidth" : 12.798049645390066,
+              "shadow" : true,
+              "size" : 34.74209288052373,
+              "stroke" : {
+                "a" : 1,
+                "b" : 0,
+                "g" : 0.1491314173,
+                "r" : 1
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          }
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                1193,
+                814
+              ]
+            ],
+            "id" : "FB6F0DED-1107-4306-8C2F-F362A0D503B3",
+            "imageID" : "6D564087-8439-4B3B-9852-41A6371BF0FE",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          1193,
+          814
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "B745D7A2-C7C9-4982-BD9B-6B45A0174223",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "",
+      "title" : "Draft a New Release"
+    },
+    {
+      "altText" : "Screenshot of “New release · podfeet\/StepGuide”. Visible text includes “vO.5.0”, “VO. 6.0”, “vO.7.0”, “vO. 4.0”, “Create new tag”, “New release”.",
+      "canvas" : {
+        "annotations" : [
+          {
+            "end" : [
+              116.41796875,
+              273.83203125
+            ],
+            "id" : "91C024E2-8DC7-4846-97C6-414A296B2E81",
+            "kind" : "rectangle",
+            "start" : [
+              31.72265625,
+              240.03515625
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "cornerRadius" : 6,
+              "fill" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "filled" : false,
+              "fontSize" : 18,
+              "lineWidth" : 6.472919170673077,
+              "shadow" : false,
+              "shadowSizeValue" : 12.387057729867788,
+              "size" : 16,
+              "stroke" : {
+                "a" : 1,
+                "b" : 0,
+                "g" : 0.1491314173,
+                "r" : 1
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          }
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                469,
+                536
+              ]
+            ],
+            "id" : "7D96FA76-B665-41AD-966F-31688DF1AFF0",
+            "imageID" : "4D35F4CA-5BC1-42D4-B269-FCC045281138",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          469,
+          536
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "0F323619-8E1F-4C10-93B7-D03351DE07B4",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "Select the the tag we just pushed.",
+      "title" : "Select Release Tag"
+    },
+    {
+      "altText" : "Screenshot of “New release · podfeet\/StepGuide”. Visible text includes “v Existing tag”, “StepGuide 0.9.0”, “I Paste, drop, or click to add files”, “Improved”, “MI Markdown is supported”, “Tag: v0.9.0”.",
+      "canvas" : {
+        "annotations" : [
+          {
+            "end" : [
+              175.53331858066502,
+              128.38241802647784
+            ],
+            "id" : "D02FAE23-3053-4D9E-8E0F-F3E587E91C5B",
+            "kind" : "counter",
+            "start" : [
+              175.53331858066502,
+              128.38241802647784
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "cornerRadius" : 6,
+              "fill" : {
+                "a" : 1,
+                "b" : 0.15,
+                "g" : 0.13,
+                "r" : 0.86
+              },
+              "filled" : true,
+              "fontSize" : 16,
+              "lineWidth" : 2,
+              "shadow" : true,
+              "size" : 15,
+              "stroke" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          },
+          {
+            "end" : [
+              650.0799626693349,
+              353.09172952586204
+            ],
+            "id" : "7A657950-BAC4-4B5E-942A-FC38D16780D7",
+            "kind" : "counter",
+            "start" : [
+              650.0799626693349,
+              353.09172952586204
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "cornerRadius" : 6,
+              "fill" : {
+                "a" : 1,
+                "b" : 0.15,
+                "g" : 0.13,
+                "r" : 0.86
+              },
+              "filled" : true,
+              "fontSize" : 16,
+              "lineWidth" : 2,
+              "shadow" : true,
+              "size" : 15,
+              "stroke" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          }
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                877,
+                749
+              ]
+            ],
+            "id" : "2AB66664-7286-4CF0-B269-D192533DF070",
+            "imageID" : "03D1F554-0FC2-4754-BF2F-12EBE8AA584C",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          877,
+          749
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "36665090-247C-4CE3-9B4D-70E260D62AA6",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "1. Add a Release Title with the version number\n2. Add release notes in Markdown format",
+      "title" : "Add Release Title\/Notes and Binary"
+    },
+    {
+      "altText" : "Screenshot of “New release · podfeet\/StepGuide”. Visible text includes “° Paste, drop, or click to add files”, “None”, “Improved”, “Pre-release”, “Label release as non-production ready”, “New”.",
+      "canvas" : {
+        "annotations" : [
+          {
+            "end" : [
+              528.3746536330049,
+              762.9551358528324
+            ],
+            "id" : "B9769FF6-6A61-4D6C-9E71-5BFC47CE4D42",
+            "kind" : "rectangle",
+            "start" : [
+              366.3233047259852,
+              733.7734278786945
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "cornerRadius" : 6,
+              "fill" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "filled" : false,
+              "fontSize" : 18,
+              "lineWidth" : 6.472919170673077,
+              "shadow" : false,
+              "shadowSizeValue" : 12.387057729867788,
+              "size" : 16,
+              "stroke" : {
+                "a" : 1,
+                "b" : 0,
+                "g" : 0.1491314173,
+                "r" : 1
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          },
+          {
+            "end" : [
+              272.82214054802955,
+              464.4349311114532
+            ],
+            "id" : "42B21930-5465-432C-A674-522B77500E72",
+            "kind" : "arrow",
+            "start" : [
+              364.51956973522164,
+              720.651978140394
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "arrowStyleValue" : "standard",
+              "cornerRadius" : 6,
+              "fill" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "filled" : false,
+              "fontSize" : 18,
+              "lineWidth" : 12.798049645390066,
+              "shadow" : true,
+              "size" : 34.74209288052373,
+              "stroke" : {
+                "a" : 1,
+                "b" : 0,
+                "g" : 0.1491314173,
+                "r" : 1
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          }
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                858,
+                742
+              ]
+            ],
+            "id" : "647796FA-E223-44C4-9B7C-D5A324FD8852",
+            "imageID" : "74576484-14E7-41BF-B774-D1B8D2C3EB96",
+            "shadow" : false
+          },
+          {
+            "border" : true,
+            "frame" : [
+              [
+                354.6258562961823,
+                514.1990070812808
+              ],
+              [
+                487,
+                516
+              ]
+            ],
+            "id" : "EDCF1433-71A8-49E2-915A-08588E57C5E8",
+            "imageID" : "A95669A5-0DE4-4DB3-94A9-ACC2E6C90A70",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          858,
+          1031
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "A97FCD07-969B-417D-90BC-18DDCA31334C",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "Select the release binary from your desktop by dragging it into the field, or by clicking and selecting it from Finder to attach.",
+      "title" : "Drag Binary into Release"
+    },
+    {
+      "altText" : "Screenshot of “New release · podfeet\/StepGuide”. Visible text includes “I Paste, drop, or click to add files”, “StepGuide-0.9.dmg”, “Previous tag: Auto”, “None”, “Pre-release”, “Improved”.",
+      "canvas" : {
+        "annotations" : [
+          {
+            "end" : [
+              167.80458647629314,
+              843.7457906788793
+            ],
+            "id" : "44110415-F249-4FA6-B5D4-0B4968144E63",
+            "kind" : "arrow",
+            "start" : [
+              414.24771012931035,
+              788.5279162176723
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "arrowStyleValue" : "standard",
+              "cornerRadius" : 6,
+              "fill" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "filled" : false,
+              "fontSize" : 18,
+              "lineWidth" : 12.798049645390066,
+              "shadow" : true,
+              "size" : 34.74209288052373,
+              "stroke" : {
+                "a" : 1,
+                "b" : 0,
+                "g" : 0.1491314173,
+                "r" : 1
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          }
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                875,
+                819
+              ]
+            ],
+            "id" : "A93981E4-2664-44FC-8782-D8F8A404D6E8",
+            "imageID" : "3A9CAE38-BA12-45F0-AC51-28293A3F01AA",
+            "shadow" : false
+          },
+          {
+            "border" : false,
+            "frame" : [
+              [
+                21.19319100215523,
+                829.8294046336207
+              ],
+              [
+                269,
+                60
+              ]
+            ],
+            "id" : "B473F377-B981-40D6-A07B-5032B73B0899",
+            "imageID" : "0419B810-1AD0-4227-B85D-4D90D2DEAFE9",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          875,
+          890
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "FC93F27D-513B-4538-88DF-4D243034CA94",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "",
+      "title" : "Publish Release to Latest"
+    },
+    {
+      "altText" : "Screenshot of “Release StepGuide 0.9.0 · podfeet\/StepGuide”. Visible text includes “StepGuide 0.9.0”, “Improved”, “New”, “A Source code (zip”, “Assets 3”, “StepGuide.app.zip”.",
+      "canvas" : {
+        "annotations" : [
+
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                1121,
+                741
+              ]
+            ],
+            "id" : "51C03038-0264-4553-B957-48D19D275E50",
+            "imageID" : "87BC2386-E172-4114-85CC-6EECB8C073DB",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          1121,
+          741
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "DD9736DC-B1D6-4CBC-BC5E-EC98E7FF284C",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "Lookin' good!",
+      "title" : "Released"
+    },
+    {
+      "altText" : "Screenshot of “podfeet\/StepGuide: An App to create guided steps on macOS”. Visible text includes “StepGuide”, “Q Type D to search”, “Sources\/StepGuide”, “2 stars”, “Feat: new icon, edit issues”, “23 Settings”.",
+      "canvas" : {
+        "annotations" : [
+          {
+            "end" : [
+              1126.3154537407636,
+              575.3645031557882
+            ],
+            "id" : "251C40E2-2312-4697-8CD1-D9CA1FDF5543",
+            "kind" : "spotlight",
+            "start" : [
+              852.8654075584975,
+              441.76605795874383
+            ],
+            "style" : {
+              "arrowHeads" : "end",
+              "cornerRadius" : 12.555851063829788,
+              "dimmingValue" : 3,
+              "fill" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              },
+              "filled" : false,
+              "fontSize" : 18,
+              "lineWidth" : 0,
+              "shadow" : false,
+              "size" : 16,
+              "stroke" : {
+                "a" : 1,
+                "b" : 0.15,
+                "g" : 0.13,
+                "r" : 0.86
+              },
+              "textColor" : {
+                "a" : 1,
+                "b" : 1,
+                "g" : 1,
+                "r" : 1
+              }
+            },
+            "text" : ""
+          }
+        ],
+        "background" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "images" : [
+          {
+            "border" : false,
+            "frame" : [
+              [
+                0,
+                0
+              ],
+              [
+                1186,
+                817
+              ]
+            ],
+            "id" : "B2F16555-AFE4-4309-BCF7-BA4E31A8E373",
+            "imageID" : "3BCA3295-1634-4F96-BFD3-B2EEF9ECE6D4",
+            "shadow" : false
+          }
+        ],
+        "size" : [
+          1186,
+          817
+        ]
+      },
+      "counterStart" : 1,
+      "counterStyle" : "numbers",
+      "excludeFromNumbering" : false,
+      "id" : "D1EC4D57-E955-452E-84CB-1DB8E0067AAE",
+      "level" : 0,
+      "mediaPosition" : "textAbove",
+      "text" : "When you're back at the main page of the repo, you should see the tagged version as Latest Release.",
+      "title" : "Latest Release Successfully Added"
+    }
+  ],
+  "subject" : "How to Publish a Release on GitHub",
+  "summary" : "After completing a milestone build, these instructions explain how, using GitKraken, to create a tag for the release and then publish the tagged release to GitHub as Latest.",
+  "tableOfContents" : true
+}

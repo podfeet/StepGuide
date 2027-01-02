@@ -2,6 +2,10 @@
 
 Before starting a project, text in sidebar is cut off, where it shows the keystroke and the capture/add step buttons
 
+- [ ] Adding images
+  - [ ] Should be an option under the camera icon
+  - [ ] Need to be able to paste a new image into an existing one - example, two steps with images where I want to copy one of the images into the previous step.
+- [x] Deleted steps should have an undo (way back)
 - [x] Changes to a step name should be reflected in the sidebar immediately
 - [x] Still to fix
   - [x] Can't type in Alt Text field, and tapping draft from screenshot text keeps the words "describe the image for people who can't see it"
@@ -12,7 +16,7 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
 - [x] App still doesn't come back to the foreground after taking a snapshot
 
 * Alt Text
-* - [x] Spec says alt text should be suggested automatically by the screenshot
+  - [x] Spec says alt text should be suggested automatically by the screenshot
   
   - [x] No alt text was applied. 
   
@@ -29,7 +33,7 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
   - [x] Text annotation drops in a rectangle with the word "Text" but you can't edit the text
 * Accessibility
   * [x] not sure the order makes sense. Work on how someone would walk through using the app with a cursor, it should follow that order for a screenreader
-  * [ ] Annotations toolbar is listed as "annotation tool" - should be plural
+  * [x] Annotations toolbar is listed as "annotation tool" - should be plural
 * [x] the DMG should have an icon
 * [x] entering text annotation is still weird. I click, type in the text, tap away and the bubble says "Text" instead of what I wrote. I have to hit Enter for it to stick
 * [x] Splash Screen onboarding
@@ -37,8 +41,8 @@ Before starting a project, text in sidebar is cut off, where it shows the keystr
   * [x] 1 of 6: it says ⇧⌘2, which is what I've chosen, but didn't you set the default to ⇧⌘4?
   * [x] 2 of 6: I'm not sure it's clear what you mean by "click the guide's name" when we're looking at Steps. Took me a minute to figure out you mean to tap on Practice Guide (in this guide). Think of another way to say that to make it more obvious.
   * [x] 3 of 6: 
-    * [ ] remove "in the middle of the toolbar". maybe that was there for VoiceOver to read?
-    * [ ] you list 3 letter keys but that's not all, and there's no "e.g.". Maybe better to say "Hover over each tool to learn its single letter key to choose that tool". You could add "e.g. N for numbered counters"
+    * [x] remove "in the middle of the toolbar". maybe that was there for VoiceOver to read?
+    * [x] you list 3 letter keys but that's not all, and there's no "e.g.". Maybe better to say "Hover over each tool to learn its single letter key to choose that tool". You could add "e.g. N for numbered counters"
   * [x] 4 of 6: Instructions
     * [ ] change to "Add any written instructions that will be displayed above (or below) the screenshot. You can also add numbered lists to correspond to any numbered counters you've added to the screenshot."
   * [x] 5 of 6: perfect
