@@ -25,7 +25,7 @@ The **Capture** button at the left of the toolbar captures like ⌘⇧4. Click t
 - **Capture Area** and **Capture Window** start in that mode.
 - **Capture Full Screen** (⌘⇧9) takes the whole screen.
 - **Capture Full Screen After** waits 2 to 8 seconds first.
-- **Replace Image** and **Replace Image After** put a new screenshot in place of the step's image.
+- **Add Image to This Step** and **Replace This Step's Image** change the step you're on instead of making a new one.
 - **New Step from Clipboard** (⌘⇧V) uses a picture you copied.
 - **New Step from File…** opens a picture.
 - **New Step Without Image** adds a step with text only.
@@ -36,7 +36,9 @@ Open menus close as soon as you press a shortcut. To capture one, click the arro
 
 ## Replace or add an image
 
-- **Replace Image** (in the menu beside the Capture button) captures a new screenshot in place of the step's image. Annotations stay where they were.
-- **Add Image** under the screenshot adds another picture to the same step. See [Working With Images](help:images).
+Both are in the menu beside the **Capture** button, and in the **Step** menu. Each can capture an area or a window, or the full screen after 2 to 8 seconds.
+
+- **Add Image to This Step** puts another picture below the step's first one. You can also add a picture you copied (**From Clipboard**) or a file (**From File…**). The same button under the screenshot captures an area or a window. See [Working With Images](help:images).
+- **Replace This Step's Image** captures a new screenshot in place of the step's image. Annotations stay where they were.
 
 The first capture needs Screen Recording permission. See [Screen Recording Permission](help:permission).

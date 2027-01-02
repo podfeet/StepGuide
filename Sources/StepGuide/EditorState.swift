@@ -316,7 +316,7 @@ final class EditorState {
         NSApp.postEvent(event, atStart: false)
     }
 
-    /// Where screenshots taken with the shortcut, and step images, are copied. Tests use one of their own.
+    /// Where screenshots taken with the shortcut, and step images, are copied, and pictures pasted from. Tests use one of their own.
     @ObservationIgnored static var clipboard = NSPasteboard.general
 
     /// - Parameter copies: Also puts the screenshot on the clipboard, ready to paste in another app.
@@ -362,7 +362,7 @@ final class EditorState {
     }
 
     func pasteImage(intent: CaptureIntent = .newStep) {
-        let pb = NSPasteboard.general
+        let pb = Self.clipboard
         let data = pb.data(forType: .png) ?? pb.data(forType: .tiff)
             ?? (pb.readObjects(forClasses: [NSURL.self]) as? [URL])?.first.flatMap { try? Data(contentsOf: $0) }
         guard let data, ImageStore.decode(data) != nil else { NSSound.beep(); return }

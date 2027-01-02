@@ -108,12 +108,12 @@ struct DocumentView: View {
             } primaryAction: {
                 editor.capture(.interactive, intent: .newStep)
             }
-            // The toolbar keeps the menu it first made, with Replace Image greyed out. A new identity
+            // The toolbar keeps the menu it first made, with the items for a step greyed out. A new identity
             // makes it start over.
             .id(editor.currentStep == nil)
             .accessibilityLabel("Capture")
             .tourStop(.capture, editor, edge: .bottom)
-            .help("Capture a screenshot as a new step (\(HotKey.current.display)). Drag out an area, or press Space and click a window. Click the arrow beside it for more, such as replacing an image or waiting a few seconds.")
+            .help("Capture a screenshot as a new step (\(HotKey.current.display)). Drag out an area, or press Space and click a window. Click the arrow beside it for more, such as adding an image to this step or waiting a few seconds.")
         }
 
         // The Overview has no image to annotate, so the annotation tools show only on steps.
@@ -281,10 +281,7 @@ struct CaptureMenuItems: View {
         Button("Capture Full Screen") { editor.capture(.fullScreen, intent: .newStep) }
         DelayedCaptureMenu(title: "Capture Full Screen After", editor: editor, intent: .newStep)
         Divider()
-        Button("Replace Image") { editor.capture(.interactive, intent: .replaceImage) }
-            .disabled(editor.currentStep == nil)
-        DelayedCaptureMenu(title: "Replace Image After", editor: editor, intent: .replaceImage)
-            .disabled(editor.currentStep == nil)
+        StepImageMenus(editor: editor)
         Divider()
         Button("New Step from Clipboard") { editor.pasteImage() }
         Button("New Step from File…") { editor.importImageFiles() }
@@ -292,15 +289,43 @@ struct CaptureMenuItems: View {
     }
 }
 
+/// The ways to change the selected step's picture, beside the camera and in the Step menu. They're
+/// submenus, each with its own delays, so the main menu stays short.
+struct StepImageMenus: View {
+    let editor: EditorState?
+
+    var body: some View {
+        Menu("Add Image to This Step") {
+            captures(.addImage)
+            Divider()
+            Button("From Clipboard") { editor?.pasteImage(intent: .addImage) }
+            Button("From File…") { editor?.importImageFiles(intent: .addImage) }
+        }
+        .disabled(editor?.currentStep == nil)
+        Menu("Replace This Step's Image") { captures(.replaceImage) }
+            .disabled(editor?.currentStep == nil)
+    }
+
+    @ViewBuilder
+    private func captures(_ intent: CaptureIntent) -> some View {
+        Button("Capture Area or Window") { editor?.capture(.interactive, intent: intent) }
+        Divider()
+        ForEach(DelayedCaptureMenu.delays, id: \.self) { seconds in
+            Button("Capture Full Screen After \(seconds) Seconds") { editor?.capture(.fullScreen, intent: intent, delay: seconds) }
+        }
+    }
+}
+
 /// Takes one picture of the whole screen after a countdown, so there's time to open a menu.
 struct DelayedCaptureMenu: View {
+    static let delays = [2, 4, 6, 8]
     let title: String
     let editor: EditorState?
     let intent: CaptureIntent
 
     var body: some View {
         Menu(title) {
-            ForEach([2, 4, 6, 8], id: \.self) { seconds in
+            ForEach(Self.delays, id: \.self) { seconds in
                 Button("\(seconds) Seconds") { editor?.capture(.fullScreen, intent: intent, delay: seconds) }
             }
         }
@@ -611,21 +636,35 @@ struct StepEditorView: View {
                     .overlay {
                         if dropTargeted { RoundedRectangle(cornerRadius: 4).strokeBorder(Color.accentColor, lineWidth: 3) }
                     }
-                HStack(spacing: 14) {
-                    Button { editor.capture(.interactive, intent: .addImage) } label: { Label("Add Image", systemImage: "plus.viewfinder") }
-                        .help("Capture another image into this step")
-                    Button { editor.copyStepImage() } label: { Label("Copy Image", systemImage: "doc.on.doc") }
-                        .help("Copy the annotated image to the clipboard")
-                    Spacer()
-                    if step.canvas.annotations.contains(where: { $0.kind == .counter }) {
-                        Button { editor.addListItemsForCounters() } label: { Label("List Items for Counters", systemImage: "list.number") }
-                            .help("Add numbered list items to the text so each counter has an instruction")
+                // In a narrow window the counters' button goes on a line of its own.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { imageButtons; Spacer(minLength: 0); countersButton }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 14) { imageButtons }
+                        countersButton
                     }
                 }
+                .lineLimit(1)
                 .buttonStyle(.borderless)
                 .font(.callout)
                 AltTextField(step: $step, editor: editor)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var imageButtons: some View {
+        Button { editor.capture(.interactive, intent: .addImage) } label: { Label("Add Image to This Step", systemImage: "plus.viewfinder") }
+            .help("Capture another image into this step. The menu beside the camera has more ways, such as after a delay.")
+        Button { editor.copyStepImage() } label: { Label("Copy Image", systemImage: "doc.on.doc") }
+            .help("Copy the annotated image to the clipboard")
+    }
+
+    @ViewBuilder
+    private var countersButton: some View {
+        if step.canvas.annotations.contains(where: { $0.kind == .counter }) {
+            Button { editor.addListItemsForCounters() } label: { Label("List Items for Counters", systemImage: "list.number") }
+                .help("Add numbered list items to the text so each counter has an instruction")
         }
     }
 }

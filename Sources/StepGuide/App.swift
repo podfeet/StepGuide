@@ -260,8 +260,7 @@ struct AppCommands: Commands {
             }
             .disabled(editor?.doc.guide.steps.isEmpty ?? true)
             Divider()
-            Button("Replace Image with New Capture") { editor?.capture(.interactive, intent: .replaceImage) }
-            Button("Add Image to Step") { editor?.capture(.interactive, intent: .addImage) }
+            StepImageMenus(editor: editor)
             Divider()
             Button("Add Annotation at Text…") { editor?.showPlaceAtText = true }
                 .keyboardShortcut("f", modifiers: [.command, .option])

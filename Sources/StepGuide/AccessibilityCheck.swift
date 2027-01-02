@@ -39,9 +39,10 @@ enum AccessibilityCheck {
         await pause(2)
         dump(window, "Step with a picture")
         let filled = captureMenu(window)
-        let replace = ["Replace Image", "Replace Image After 4 Seconds"]
-        print(replace.allSatisfy { empty[$0] == false && filled[$0] == true } && !filled.values.contains(false)
-              ? "ok:" : "FAILED:", "Replace Image can be chosen once there's a step")
+        // macOS greys out the items inside a submenu, not its title.
+        let forStep = filled.keys.filter { $0.hasPrefix("Add Image to This Step ") || $0.hasPrefix("Replace This Step's Image ") }
+        print(forStep.count == 12 && forStep.allSatisfy { empty[$0] == false && filled[$0] == true } && !filled.values.contains(false)
+              ? "ok:" : "FAILED:", "Adding and replacing an image can be chosen once there's a step")
 
         await tabCheck(window, editor, "text above the picture")
 
@@ -186,14 +187,16 @@ enum AccessibilityCheck {
     }
 
     /// Which items in the Capture menu can be chosen. (The Export menu is empty until it's opened.)
-    private static func captureMenu(_ window: NSWindow) -> [String: Bool] {
-        var enabled: [String: Bool] = [:]
+    private static func captureMenu(_ window: NSWindow) -> [String: Bool] { captureItems(window).mapValues(\.isEnabled) }
+
+    private static func captureItems(_ window: NSWindow) -> [String: NSMenuItem] {
+        var items: [String: NSMenuItem] = [:]
         func read(_ menu: NSMenu, _ parent: String = "") {
             menu.delegate?.menuNeedsUpdate?(menu)
             menu.delegate?.menuWillOpen?(menu)
             menu.update()
             for item in menu.items where !item.isSeparatorItem {
-                enabled[parent + item.title] = item.isEnabled
+                items[parent + item.title] = item
                 if let sub = item.submenu { read(sub, item.title + " ") }
             }
         }
@@ -204,7 +207,7 @@ enum AccessibilityCheck {
             view.subviews.forEach(search)
         }
         for item in window.toolbar?.items ?? [] { if let v = item.view { search(v) } }
-        return enabled
+        return items
     }
 
     private static func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
@@ -442,6 +445,37 @@ enum AccessibilityCheck {
         CaptureRouter.shared.hotKeyPressed(); await pause(0.8)
         check("the shortcut adds a step", editor.doc.guide.steps.count == count + 1 && images(first) == 4)
         check("and copies the screenshot", clipboard.data(forType: .png) == made.data)
+
+        // The menu beside the camera.
+        var asked: (mode: CaptureMode, delay: Int)?
+        CaptureService.take = { mode, delay in asked = (mode, delay); return made }
+        func choose(_ title: String) async {
+            guard let item = captureItems(window)[title], let menu = item.menu else { check("the camera's menu has \(title)", false); return }
+            asked = nil
+            menu.performActionForItem(at: menu.index(of: item))
+            await pause(0.6)
+        }
+        func keepFour() { editor.updateStep { $0.canvas.images = Array($0.canvas.images.prefix(4)) } }
+        editor.select(step: first); await pause(0.3)
+        count = editor.doc.guide.steps.count
+        await choose("Add Image to This Step Capture Area or Window")
+        check("the camera's menu adds an image to the step", images(first) == 5 && asked?.mode == .interactive && asked?.delay == 0)
+        keepFour(); await pause(0.3)
+        for seconds in [2, 4, 6, 8] {
+            await choose("Add Image to This Step Capture Full Screen After \(seconds) Seconds")
+            check("and after \(seconds) seconds", images(first) == 5 && asked?.mode == .fullScreen && asked?.delay == seconds)
+            keepFour(); await pause(0.3)
+        }
+        clipboard.clearContents(); clipboard.setData(made.data, forType: .png)
+        await choose("Add Image to This Step From Clipboard")
+        check("and from the clipboard", images(first) == 5 && asked == nil)
+        keepFour(); await pause(0.3)
+        let pictures = editor.currentStep!.canvas.images.map(\.imageID)
+        await choose("Replace This Step's Image Capture Area or Window")
+        check("it replaces the step's image", images(first) == 4 && asked?.mode == .interactive && editor.currentStep!.canvas.images.map(\.imageID) != pictures)
+        await choose("Replace This Step's Image Capture Full Screen After 4 Seconds")
+        check("and after 4 seconds", images(first) == 4 && asked?.mode == .fullScreen && asked?.delay == 4)
+        check("none of these adds a step", editor.doc.guide.steps.count == count)
 
         // One Undo takes back one capture.
         editor.select(step: first)

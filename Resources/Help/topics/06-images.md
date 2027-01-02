@@ -6,7 +6,9 @@ Summary: A step can hold several pictures. Drag them anywhere, put them side by 
 
 ## Adding another picture
 
-Click **Add Image** under the step's picture (or choose **Step ▸ Add Image to Step**) and capture another screenshot. It's placed below the first.
+Click **Add Image to This Step** under the step's picture and capture another screenshot. It's placed below the first.
+
+For more ways, click the arrow beside the **Capture** button and choose **Add Image to This Step**: capture after a delay, use a picture you copied, or choose a file. To copy a picture from one step to another, right-click it and choose **Copy Image**, go to the other step, then choose **Add Image to This Step ▸ From Clipboard**.
 
 You can also drag an image file from Finder onto a step, either onto its picture or onto the empty box of a step that has none yet.
 
